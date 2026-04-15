@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Mes Statistiques - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">📈 Mes Statistiques</h1>
+
+<div class="stats-grid">
+    <div class="metric-card">
+        <div class="metric-value">{{ total_ratings }}</div>
+        <div class="metric-label">Films notés</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ avg_rating|floatformat:1|default:"-" }}</div>
+        <div class="metric-label">Note moyenne donnée</div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 2rem;">
+    <h3 style="color: #e50914; margin-bottom: 1rem;">Distribution par genre</h3>
+    {% for genre, count in genre_distribution.items %}
+        <span class="genre-tag">{{ genre }}: {{ count }}</span>
+    {% empty %}
+        <p style="color: #666;">Aucune donnée disponible. Notez des films pour voir vos statistiques !</p>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <h3 style="color: #e50914; margin-bottom: 1rem;">Historique des recommandations</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Film</th>
+                <th>Système</th>
+                <th>Prédiction</th>
+                <th>Cliqué</th>
+                <th>Noté</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in recommendation_history %}
+            <tr>
+                <td>{{ log.movie.title|truncatechars:30 }}</td>
+                <td>{{ log.get_recommender_type_display }}</td>
+                <td>{{ log.predicted_rating|floatformat:1|default:"-" }}</td>
+                <td>{% if log.was_clicked %}✅{% else %}❌{% endif %}</td>
+                <td>{% if log.was_rated %}✅{% else %}❌{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align: center; color: #666;">Aucun historique de recommandations</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

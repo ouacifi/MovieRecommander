@@ -1,0 +1,47 @@
+<!-- templates/movies/admin/dashboard.html -->
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">⚙️ Tableau de Bord Administrateur</h1>
+
+<div class="stats-grid">
+    <div class="metric-card">
+        <div class="metric-value">{{ stats.total_users }}</div>
+        <div class="metric-label">Utilisateurs</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ stats.total_movies }}</div>
+        <div class="metric-label">Films</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ stats.total_ratings }}</div>
+        <div class="metric-label">Notations</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-value">{{ stats.total_recommendations }}</div>
+        <div class="metric-label">Recommandations générées</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 2rem;">
+    <div class="card">
+        <h3 style="color: #e50914; margin-bottom: 1rem;">👥 Gestion</h3>
+        <a href="{% url 'user_management' %}" class="btn btn-primary" style="display: block; margin-bottom: 0.5rem;">Gérer les Utilisateurs</a>
+        <p style="color: #666; font-size: 0.9rem;">Ajouter, modifier ou supprimer des utilisateurs</p>
+    </div>
+    
+    <div class="card">
+        <h3 style="color: #e50914; margin-bottom: 1rem;">📊 Évaluation</h3>
+        <a href="{% url 'evaluation_dashboard' %}" class="btn btn-primary" style="display: block; margin-bottom: 0.5rem;">Voir les Métriques</a>
+        <a href="{% url 'run_evaluation' %}" class="btn btn-secondary" style="display: block;">Lancer Évaluation</a>
+    </div>
+    
+    <div class="card">
+        <h3 style="color: #e50914; margin-bottom: 1rem;">🎬 Contenu</h3>
+        <a href="{% url 'movie_list' %}" class="btn btn-primary" style="display: block; margin-bottom: 0.5rem;">Voir tous les Films</a>
+        <p style="color: #666; font-size: 0.9rem;">{{ stats.total_movies }} films dans la base</p>
+    </div>
+</div>
+{% endblock %}

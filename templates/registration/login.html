@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Connexion - MovieRec{% endblock %}
+
+{% block content %}
+<div style="max-width: 400px; margin: 3rem auto;">
+    <div class="card">
+        <h2 style="text-align: center; margin-bottom: 2rem; color: #e50914;">Connexion</h2>
+        
+        {% if form.errors %}
+        <div style="background: #b20710; color: #fff; padding: 1rem; border-radius: 4px; margin-bottom: 1rem;">
+            Nom d'utilisateur ou mot de passe incorrect.
+        </div>
+        {% endif %}
+        
+        <form method="post">
+            {% csrf_token %}
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: #aaa;">Nom d'utilisateur</label>
+                <input type="text" name="username" autofocus style="width: 100%; padding: 0.75rem; background: #252525; border: 1px solid #444; color: #fff; border-radius: 4px;">
+            </div>
+            <div style="margin-bottom: 2rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: #aaa;">Mot de passe</label>
+                <input type="password" name="password" style="width: 100%; padding: 0.75rem; background: #252525; border: 1px solid #444; color: #fff; border-radius: 4px;">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Se connecter</button>
+        </form>
+        
+        <input type="hidden" name="next" value="{{ next }}">
+    </div>
+</div>
+{% endblock %}

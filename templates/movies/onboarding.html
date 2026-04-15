@@ -1,0 +1,50 @@
+<!-- templates/movies/onboarding.html -->
+{% extends 'base.html' %}
+
+{% block title %}Bienvenue - MovieRec{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto; text-align: center; padding: 3rem 0;">
+    <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">🎬 Bienvenue {{ user.username }} !</h1>
+    <p style="color: #aaa; font-size: 1.2rem; margin-bottom: 3rem;">
+        Pour vous proposer les meilleures recommandations, aidez-nous à comprendre vos goûts.
+    </p>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div style="background: #b20710; color: #fff; padding: 1rem; border-radius: 4px; margin-bottom: 1rem;">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <form method="post" class="card" style="text-align: left;">
+        {% csrf_token %}
+        
+        <h2 style="color: #e50914; margin-bottom: 1.5rem;">Quels genres de films préférez-vous ?</h2>
+        <p style="color: #666; margin-bottom: 1.5rem;">Sélectionnez au moins 3 genres :</p>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+            {% for genre in genres %}
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem; background: #252525; border-radius: 8px; transition: all 0.3s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='#252525'">
+                <input type="checkbox" name="genres" value="{{ genre }}" style="width: 18px; height: 18px; accent-color: #e50914;">
+                <span>{{ genre }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        
+        <div style="text-align: center;">
+            <button type="submit" class="btn btn-primary" style="font-size: 1.1rem; padding: 1rem 2rem;">
+                Découvrir mes recommandations 🚀
+            </button>
+            
+            <!-- BOUTON IGNORER -->
+            <div style="margin-top: 1rem;">
+                <button type="submit" name="skip" value="true" style="background: none; border: none; color: #666; cursor: pointer; text-decoration: underline; font-size: 1rem;">
+                    Ignorer cette étape →
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

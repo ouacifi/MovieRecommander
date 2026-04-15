@@ -1,0 +1,35 @@
+<!-- templates/movies/movie_list.html -->
+{% extends 'base.html' %}
+
+{% block title %}Films - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">Tous les Films</h1>
+
+<div class="movie-grid">
+    {% for movie in movies %}
+    <div class="movie-card" onclick="location.href='{% url 'movie_detail' movie.id %}'">
+        <div class="movie-poster">🎬</div>
+        <div class="movie-info">
+            <div class="movie-title">{{ movie.title }}</div>
+            <div class="movie-genres">{{ movie.genres|truncatechars:30 }}</div>
+            {% if movie.avg_rating %}
+            <div class="rating">★ {{ movie.avg_rating|floatformat:1 }} ({{ movie.rating_count }} votes)</div>
+            {% else %}
+            <div style="color: #666;">Pas encore noté</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div style="margin-top: 2rem; text-align: center;">
+    {% if movies.has_previous %}
+        <a href="?page={{ movies.previous_page_number }}" class="btn btn-secondary">← Précédent</a>
+    {% endif %}
+    <span style="margin: 0 1rem;">Page {{ movies.number }} sur {{ movies.paginator.num_pages }}</span>
+    {% if movies.has_next %}
+        <a href="?page={{ movies.next_page_number }}" class="btn btn-secondary">Suivant →</a>
+    {% endif %}
+</div>
+{% endblock %}

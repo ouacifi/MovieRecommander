@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.env
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Dataset MovieLens (très lourd)
+ml-latest-small/
+ml-latest-small.zip
+
+# VS Code
+.vscode/
+
+# Migrations cache
+*/migrations/__pycache__/

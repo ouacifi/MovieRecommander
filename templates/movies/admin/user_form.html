@@ -1,0 +1,31 @@
+<!-- templates/movies/admin/user_form.html -->
+{% extends 'base.html' %}
+
+{% block title %}{{ action }} Utilisateur - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">{{ action }} un Utilisateur</h1>
+
+<div class="card" style="max-width: 600px;">
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem; color: #aaa;">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+            <small style="color: #666; display: block; margin-top: 0.25rem;">{{ field.help_text }}</small>
+            {% endif %}
+            {% if field.errors %}
+            <div style="color: #e50914; margin-top: 0.25rem;">{{ field.errors }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        
+        <div style="margin-top: 2rem;">
+            <button type="submit" class="btn btn-primary">{{ action }}</button>
+            <a href="{% url 'user_management' %}" class="btn btn-secondary">Annuler</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

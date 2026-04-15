@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ movie.title }} - MovieRec{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1 style="color: #e50914; margin-bottom: 1rem;">{{ movie.title }}</h1>
+    <p style="color: #aaa; margin-bottom: 1rem;">{{ movie.genres }}</p>
+    
+    {% if avg_rating %}
+    <div style="font-size: 1.5rem; margin-bottom: 2rem;">
+        <span class="rating">★ {{ avg_rating|floatformat:1 }}</span>/5 
+        <span style="color: #666; font-size: 1rem;">({{ ratings.count }} votes)</span>
+    </div>
+    {% endif %}
+    
+    {% if user.is_authenticated %}
+    <div style="background: #252525; padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem;">Votre notation</h3>
+        {% if user_rating %}
+            <p>Vous avez noté ce film : <span class="rating" style="font-size: 1.5rem;">★ {{ user_rating.rating }}</span>/5</p>
+            <p style="color: #666; font-size: 0.9rem;">Noté le {{ user_rating.timestamp|date:"d/m/Y" }}</p>
+        {% else %}
+            <form method="post" action="{% url 'rate_movie' movie.id %}">
+                {% csrf_token %}
+                <div style="display: flex; gap: 1rem; align-items: center;">
+                    <select name="rating" style="padding: 0.5rem; background: #333; color: #fff; border: 1px solid #444; border-radius: 4px;">
+                        <option value="1">1 ★</option>
+                        <option value="2">2 ★</option>
+                        <option value="3">3 ★</option>
+                        <option value="4">4 ★</option>
+                        <option value="5">5 ★</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">Noter</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+    {% else %}
+    <div style="background: #252525; padding: 1rem; border-radius: 8px; margin-bottom: 2rem;">
+        <p><a href="{% url 'login' %}" style="color: #e50914;">Connectez-vous</a> pour noter ce film.</p>
+    </div>
+    {% endif %}
+    
+    <a href="{% url 'movie_list' %}" class="btn btn-secondary">← Retour à la liste</a>
+</div>
+
+{% if ratings.exists %}
+<div class="card" style="margin-top: 2rem;">
+    <h3 style="margin-bottom: 1rem; color: #e50914;">Dernières notations</h3>
+    {% for rating in ratings|slice:":10" %}
+    <div style="padding: 1rem 0; border-bottom: 1px solid #333;">
+        <div style="display: flex; justify-content: space-between;">
+            <span>{{ rating.user.username }}</span>
+            <span class="rating">★ {{ rating.rating }}</span>
+        </div>
+        <small style="color: #666;">{{ rating.timestamp|date:"d/m/Y H:i" }}</small>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

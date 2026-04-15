@@ -1,0 +1,47 @@
+<!-- templates/movies/admin/user_list.html -->
+{% extends 'base.html' %}
+
+{% block title %}Gestion des Utilisateurs - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">👥 Gestion des Utilisateurs</h1>
+
+<div style="margin-bottom: 2rem;">
+    <a href="{% url 'user_create' %}" class="btn btn-primary">+ Nouvel Utilisateur</a>
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">← Retour au Dashboard</a>
+</div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nom d'utilisateur</th>
+                <th>Email</th>
+                <th>Nom complet</th>
+                <th>Staff</th>
+                <th>Actif</th>
+                <th>Date d'inscription</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.id }}</td>
+                <td>{{ u.username }}</td>
+                <td>{{ u.email|default:"-" }}</td>
+                <td>{{ u.first_name }} {{ u.last_name }}</td>
+                <td>{% if u.is_staff %}✅{% else %}❌{% endif %}</td>
+                <td>{% if u.is_active %}✅{% else %}❌{% endif %}</td>
+                <td>{{ u.date_joined|date:"d/m/Y" }}</td>
+                <td>
+                    <a href="{% url 'user_edit' u.id %}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.85rem;">Modifier</a>
+                    <a href="{% url 'user_delete' u.id %}" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.85rem; background: #b20710;">Supprimer</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

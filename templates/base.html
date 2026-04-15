@@ -1,0 +1,90 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Movie Recommender{% endblock %}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f0f0f; color: #fff; }
+        .navbar { background: #1a1a1a; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+        .navbar-brand { font-size: 1.5rem; font-weight: bold; color: #e50914; text-decoration: none; }
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links a { color: #fff; text-decoration: none; transition: color 0.3s; }
+        .nav-links a:hover { color: #e50914; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s; text-decoration: none; display: inline-block; }
+        .btn-primary { background: #e50914; color: #fff; }
+        .btn-primary:hover { background: #b20710; }
+        .btn-secondary { background: #333; color: #fff; }
+        .btn-secondary:hover { background: #444; }
+        .card { background: #1a1a1a; border-radius: 8px; padding: 1.5rem; margin-bottom: 1rem; border: 1px solid #333; }
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; }
+        .movie-card { background: #1a1a1a; border-radius: 8px; overflow: hidden; transition: transform 0.3s; cursor: pointer; }
+        .movie-card:hover { transform: scale(1.05); }
+        .movie-poster { width: 100%; height: 300px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 3rem; }
+        .movie-info { padding: 1rem; }
+        .movie-title { font-weight: bold; margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .movie-genres { font-size: 0.85rem; color: #aaa; margin-bottom: 0.5rem; }
+        .rating { color: #ffd700; }
+        .alert { padding: 1rem; margin-bottom: 1rem; border-radius: 4px; }
+        .alert-success { background: #1e4620; color: #4caf50; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid #333; }
+        th { background: #1a1a1a; color: #e50914; }
+        tr:hover { background: #252525; }
+        .recommender-section { margin-bottom: 3rem; }
+        .recommender-title { color: #e50914; margin-bottom: 1rem; font-size: 1.5rem; border-left: 4px solid #e50914; padding-left: 1rem; }
+        .metric-card { background: #1a1a1a; padding: 1.5rem; border-radius: 8px; text-align: center; }
+        .metric-value { font-size: 2rem; font-weight: bold; color: #e50914; }
+        .metric-label { color: #aaa; margin-top: 0.5rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .genre-tag { display: inline-block; background: #333; padding: 0.25rem 0.75rem; border-radius: 20px; margin: 0.25rem; font-size: 0.85rem; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{% url 'movie_list' %}" class="navbar-brand">🎬 MovieRec</a>
+        <!-- templates/base.html - Partie navbar corrigée -->
+
+<ul class="nav-links">
+    <li><a href="{% url 'movie_list' %}">Films</a></li>
+    {% if user.is_authenticated %}
+        <li><a href="{% url 'recommendations' %}">Recommandations</a></li>
+        <li><a href="{% url 'user_stats' %}">Mes Stats</a></li>
+        <li><a href="{% url 'evaluation_dashboard' %}">Évaluation</a></li>
+        {% if user.is_staff %}
+            <li><a href="{% url 'admin_dashboard' %}">Admin</a></li>
+        {% endif %}
+        
+        <!-- DÉCONNEXION PAR FORMULAIRE POST -->
+        <li>
+            <form method="post" action="{% url 'logout' %}" style="display: inline; margin: 0;">
+                {% csrf_token %}
+                <button type="submit" style="background: none; border: none; color: #fff; cursor: pointer; font-size: inherit; font-family: inherit; padding: 0;">
+                    Déconnexion ({{ user.username }})
+                </button>
+            </form>
+        </li>
+        
+    {% else %}
+        <li><a href="{% url 'login' %}">Connexion</a></li>
+    {% endif %}
+</ul>
+    </nav>
+    
+    <div class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        
+        {% block content %}{% endblock %}
+    </div>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

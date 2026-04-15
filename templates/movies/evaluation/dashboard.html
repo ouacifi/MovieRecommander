@@ -1,0 +1,90 @@
+<!-- templates/movies/evaluation/dashboard.html -->
+{% extends 'base.html' %}
+
+{% block title %}Évaluation des Systèmes - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 2rem;">📊 Évaluation des Systèmes de Recommandation</h1>
+
+{% if user.is_staff %}
+<div style="margin-bottom: 2rem;">
+    <a href="{% url 'run_evaluation' %}" class="btn btn-primary">🔄 Lancer une évaluation complète</a>
+</div>
+{% endif %}
+
+<h2 style="color: #e50914; margin-bottom: 1rem;">Vos Métriques Personnelles</h2>
+<div class="stats-grid">
+    {% for rec_type, metrics in user_metrics.items %}
+        {% if metrics.rmse != None %}
+        <div class="metric-card">
+            <div class="metric-value">{{ metrics.rmse|floatformat:3 }}</div>
+            <div class="metric-label">{{ rec_type|title }} - RMSE</div>
+        </div>
+        {% endif %}
+        {% if metrics.mae != None %}
+        <div class="metric-card">
+            <div class="metric-value">{{ metrics.mae|floatformat:3 }}</div>
+            <div class="metric-label">{{ rec_type|title }} - MAE</div>
+        </div>
+        {% endif %}
+        <div class="metric-card">
+            <div class="metric-value">{{ metrics.precision_at_10|floatformat:2 }}</div>
+            <div class="metric-label">{{ rec_type|title }} - Precision@10</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-value">{{ metrics.hit_rate|floatformat:2 }}</div>
+            <div class="metric-label">{{ rec_type|title }} - Taux de clic</div>
+        </div>
+    {% endfor %}
+</div>
+
+<h2 style="color: #e50914; margin: 2rem 0 1rem;">Tableau Comparatif Global</h2>
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Métrique</th>
+                <th>Content-Based</th>
+                <th>Collaboratif</th>
+                <th>Popularité</th>
+                <th>Hybride</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for metric_name, values in comparison_table.items %}
+            <tr>
+                <td><strong>{{ metric_name }}</strong></td>
+                <td>{{ values.content|floatformat:3|default:"-" }}</td>
+                <td>{{ values.collaborative|floatformat:3|default:"-" }}</td>
+                <td>{{ values.popularity|floatformat:3|default:"-" }}</td>
+                <td>{{ values.hybrid|floatformat:3|default:"-" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h2 style="color: #e50914; margin: 2rem 0 1rem;">Historique des Évaluations Globales</h2>
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Système</th>
+                <th>Métrique</th>
+                <th>Valeur</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for metric in global_metrics %}
+            <tr>
+                <td>{{ metric.calculated_at|date:"d/m/Y H:i" }}</td>
+                <td>{{ metric.get_recommender_type_display }}</td>
+                <td>{{ metric.metric_name }}{% if metric.k_value %}@{{ metric.k_value }}{% endif %}</td>
+                <td style="color: #e50914; font-weight: bold;">{{ metric.metric_value|floatformat:4 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
