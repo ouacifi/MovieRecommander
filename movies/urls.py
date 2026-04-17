@@ -25,4 +25,7 @@ urlpatterns = [
     path('evaluation/', views.evaluation_dashboard, name='evaluation_dashboard'),
     path('evaluation/run/', views.run_evaluation, name='run_evaluation'),
     path('evaluation/my-stats/', views.user_stats, name='user_stats'),
+
+    # Dans movies/urls.py, tensor recommenders are now handled in a different way:
+     path('tensor/', views.tensor_recommendations, name='tensor_recommendations'),
 ]

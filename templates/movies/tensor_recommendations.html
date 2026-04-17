@@ -1,0 +1,67 @@
+<!-- templates/movies/tensor_recommendations.html -->
+{% extends 'base.html' %}
+
+{% block title %}Recommandations Tensorielles - MovieRec{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 1rem;">🔷 Recommandations par Décomposition Tensorielle</h1>
+
+<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem;">
+    <h2 style="margin-bottom: 0.5rem;">Contexte Temporel Actuel</h2>
+    <p>Heure: {{ current_hour }}h | Méthode: {{ decomposition_type|upper }}</p>
+    {% if tensor_stats.shape %}
+    <p style="font-size: 0.9rem; opacity: 0.9;">
+        Tenseur: {{ tensor_stats.shape }} | 
+        Rareté: {{ tensor_stats.sparsity|floatformat:2 }}% | 
+        Note moyenne: {{ tensor_stats.mean_rating|floatformat:2 }}
+    </p>
+    {% endif %}
+</div>
+
+<div class="recommender-section">
+    <h2 class="recommender-title">🔷 Recommandations Contextuelles (PARAFAC/Tucker)</h2>
+    <p style="color: #aaa; margin-bottom: 1rem;">
+        Ces recommandations tiennent compte de l'heure actuelle et de vos habitudes temporelles.
+    </p>
+    
+    <div class="movie-grid">
+        {% for rec in tensor_recommendations %}
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' rec.movie.id %}`">
+            <div class="movie-poster" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); position: relative;">
+                <span style="position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7); padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem;">
+                    {{ rec.context }}
+                </span>
+                🔷
+            </div>
+            <div class="movie-info">
+                <div class="movie-title">{{ rec.movie.title }}</div>
+                <div class="movie-genres">{{ rec.movie.genres|truncatechars:30 }}</div>
+                <div style="color: #667eea; font-weight: bold;">Prédit: {{ rec.predicted_rating|floatformat:1 }}/5</div>
+                <div style="font-size: 0.75rem; color: #888; margin-top: 0.5rem;">
+                    {{ rec.method }}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p style="color: #666; grid-column: 1 / -1; text-align: center;">
+            Pas assez de données pour la décomposition tensorielle. 
+            <a href="{% url 'movie_list' %}" style="color: #e50914;">Notez des films</a> d'abord !
+        </p>
+        {% endfor %}
+    </div>
+</div>
+
+<div style="margin-top: 2rem; padding: 1.5rem; background: #1a1a1a; border-radius: 8px;">
+    <h3 style="color: #e50914; margin-bottom: 1rem;">À propos de la Décomposition Tensorielle</h3>
+    <p style="color: #aaa; line-height: 1.6;">
+        La décomposition tensorielle (PARAFAC/Tucker) analyse les interactions 
+        <strong>Utilisateurs × Films × Contexte Temporel</strong> pour capturer les patterns 
+        de consommation selon les moments de la journée (nuit, matin, après-midi, soir).
+    </p>
+    <ul style="color: #aaa; margin-top: 1rem; padding-left: 1.5rem;">
+        <li><strong>PARAFAC</strong>: Décomposition en rang faible, facteurs interprétables</li>
+        <li><strong>Tucker</strong>: Décomposition avec core tensor, plus flexible</li>
+        <li><strong>Contexte</strong>: Matin (6-12h), Après-midi (12-18h), Soir (18-24h), Nuit (0-6h)</li>
+    </ul>
+</div>
+{% endblock %}

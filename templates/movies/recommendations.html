@@ -81,4 +81,29 @@
         {% endfor %}
     </div>
 </div>
+
+
+<div class="recommender-section">
+    <h2 class="recommender-title">🔷 Décomposition Tensorielle (Contexte Temporel)</h2>
+    <p style="color: #666; margin-bottom: 1rem;">
+        <a href="{% url 'tensor_recommendations' %}" style="color: #667eea;">Voir la page dédiée</a> - 
+        Recommandations basées sur le temps de la journée
+    </p>
+    <div class="movie-grid">
+        {% for rec in tensor_recommendations|slice:":5" %}
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' rec.movie.id %}`">
+            <div class="movie-poster" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                🔷
+            </div>
+            <div class="movie-info">
+                <div class="movie-title">{{ rec.movie.title }}</div>
+                <div style="color: #667eea; font-weight: bold;">{{ rec.predicted_rating|floatformat:1 }}/5</div>
+                <small style="color: #888;">{{ rec.context }}</small>
+            </div>
+        </div>
+        {% empty %}
+        <p style="color: #666;">Données insuffisantes pour le tenseur.</p>
+        {% endfor %}
+    </div>
+</div>
 {% endblock %}

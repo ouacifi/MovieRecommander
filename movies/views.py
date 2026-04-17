@@ -6,10 +6,12 @@ from django.contrib import messages
 from django.db.models import Avg, Count
 from django.http import JsonResponse
 from django.core.paginator import Paginator
-from .models import Movie, Rating, RecommendationLog, EvaluationMetric
+from movies.models import Movie, Rating, RecommendationLog, EvaluationMetric
 from .recommender import ContentBasedRecommender, CollaborativeFilteringRecommender, PopularityRecommender, HybridRecommender
 from .evaluation import RecommenderEvaluator
 from .forms import UserForm, RatingForm
+from .tensor_recommender import TensorRecommender #, TensorRecommenderWithGenre
+from .tensor_recommender import TensorRecommender #, TensorRecommenderWithGenres
 
 def is_admin(user):
     return user.is_staff or user.is_superuser
@@ -356,3 +358,80 @@ def user_stats(request):
     }
     
     return render(request, 'movies/evaluation/user_stats.html', context)
+
+
+
+
+#decomp tensor et recommandations tensorielles
+@login_required
+def tensor_recommendations(request):
+    user_rating_count = Rating.objects.filter(user=request.user).count()
+    is_new_user = user_rating_count < 5
+    
+    if is_new_user:
+        if not request.session.get('onboarding_complete'):
+            return redirect('onboarding')
+        
+        hybrid_rec = HybridRecommender()
+        onboarding_data = request.session.get('onboarding_data', {})
+        
+        all_recommendations = hybrid_rec.get_recommendations_for_new_user(
+            request.user, 
+            onboarding_data, 
+            n_recommendations=10
+        )
+        
+        for rec in all_recommendations:
+            RecommendationLog.objects.create(
+                user=request.user,
+                movie=rec['movie'],
+                recommender_type='popularity',
+                predicted_rating=rec['predicted_rating']
+            )
+        
+        context = {
+            'is_new_user': True,
+            'recommendations': all_recommendations,
+            'user_rating_count': user_rating_count,
+            'message': 'Voici des films populaires pour commencer.'
+        }
+        
+    else:
+        # Utilisateur existant - tous les systèmes
+        content_rec = ContentBasedRecommender()
+        collab_rec = CollaborativeFilteringRecommender()
+        pop_rec = PopularityRecommender()
+        hybrid_rec = HybridRecommender()
+        
+        # NOUVEAU: Recommandations tensorielles
+        tensor_rec = TensorRecommender()
+        tensor_rec.decompose_parafac(rank=5)
+        tensor_recs = tensor_rec.get_recommendations(request.user, 10)
+        
+        content_recs = content_rec.get_recommendations(request.user, 10)
+        collab_recs = collab_rec.get_recommendations(request.user, 10)
+        pop_recs = pop_rec.get_recommendations(request.user, 10)
+        hybrid_recs = hybrid_rec.get_recommendations(request.user, 10)
+        
+        # Logger tous
+        for recs, rtype in [(content_recs, 'content'), (collab_recs, 'collaborative'), 
+                           (pop_recs, 'popularity'), (hybrid_recs, 'hybrid'),
+                           (tensor_recs, 'hybrid')]:
+            for rec in recs:
+                RecommendationLog.objects.create(
+                    user=request.user,
+                    movie=rec['movie'],
+                    recommender_type=rtype,
+                    predicted_rating=rec['predicted_rating']
+                )
+        
+        context = {
+            'is_new_user': False,
+            'content_recommendations': content_recs,
+            'collaborative_recommendations': collab_recs,
+            'popularity_recommendations': pop_recs,
+            'hybrid_recommendations': hybrid_recs,
+            'tensor_recommendations': tensor_recs,  # NOUVEAU
+        }
+    
+    return render(request, 'movies/recommendations.html', context)
