@@ -6,9 +6,9 @@ from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.decomposition import TruncatedSVD
 from scipy.sparse.linalg import svds
 from collections import defaultdict
-from .models import Movie, Rating, RecommendationLog
-from .models import Movie, Rating, RecommendationLog
-from django.db.models import Avg, Count  # ← AJOUTEZ CETTE LIGNE
+from django.db.models import Avg, Count  
+from .models import Movie, Rating, RecommendationLog ,EvaluationMetric
+
 class ContentBasedRecommender:
     def __init__(self):
         self.tfidf_matrix = None
@@ -164,7 +164,7 @@ class CollaborativeFilteringRecommender:
         return [{'movie': m, 'predicted_rating': m.avg_rating, 'score': m.avg_rating/5, 'method': 'popularity_fallback'} 
                 for m in popular]
 
-
+'''
 class PopularityRecommender:
     def get_recommendations(self, user, n_recommendations=10):
         from django.db.models import Avg, Count
@@ -188,6 +188,216 @@ class PopularityRecommender:
         
         return recommendations
 
+'''
+class PopularityRecommender:
+    def get_recommendations(self, user, n_recommendations=10):
+        from django.db.models import Avg, Count, Value, FloatField
+        from django.db.models.functions import Coalesce
+        
+        # Essayer avec seuil strict
+        popular = Movie.objects.filter(
+            rating__isnull=False
+        ).annotate(
+            avg_rating=Avg('rating__rating'),
+            rating_count=Count('rating')
+        ).filter(rating_count__gte=20).order_by('-avg_rating')[:n_recommendations]
+        
+        # Fallback 1 : seuil plus bas
+        if not popular:
+            popular = Movie.objects.filter(
+                rating__isnull=False
+            ).annotate(
+                avg_rating=Avg('rating__rating'),
+                rating_count=Count('rating')
+            ).filter(rating_count__gte=5).order_by('-avg_rating')[:n_recommendations]
+        
+        # Fallback 2 : n'importe quel film noté
+        if not popular:
+            popular = Movie.objects.filter(
+                rating__isnull=False
+            ).annotate(
+                avg_rating=Avg('rating__rating')
+            ).order_by('-avg_rating')[:n_recommendations]
+        
+        # Fallback 3 : tous les films (même sans notes) avec score par défaut
+        if not popular:
+            popular = Movie.objects.annotate(
+                avg_rating=Coalesce(Avg('rating__rating'), Value(3.0))
+            ).order_by('-avg_rating')[:n_recommendations]
+        
+        recommendations = []
+        for movie in popular:
+            recommendations.append({
+                'movie': movie,
+                'predicted_rating': getattr(movie, 'avg_rating', 3.0) or 3.0,
+                'score': (getattr(movie, 'avg_rating', 3.0) or 3.0) / 5.0,
+                'method': 'popularity'
+            })
+        
+        return recommendations
+class HybridRecommender:
+    def __init__(self):
+        self.content_recommender = ContentBasedRecommender()
+        self.collaborative_recommender = CollaborativeFilteringRecommender()
+        self.popularity_recommender = PopularityRecommender()
+    
+    def get_recommendations(self, user, n_recommendations=10, weights=None):
+        if weights is None:
+            weights = {
+                'content': 0.4,
+                'collaborative': 0.4,
+                'popularity': 0.2
+            }
+        
+        # Obtenir les recommandations de chaque système
+        content_recs = self.content_recommender.get_recommendations(user, n_recommendations * 2)
+        collab_recs = self.collaborative_recommender.get_recommendations(user, n_recommendations * 2)
+        pop_recs = self.popularity_recommender.get_recommendations(user, n_recommendations * 2)
+        
+        # Fusionner les scores
+        movie_scores = defaultdict(lambda: {'score': 0, 'count': 0, 'methods': []})
+        
+        for rec in content_recs:
+            movie_id = rec['movie'].id
+            movie_scores[movie_id]['score'] += rec['score'] * weights['content']
+            movie_scores[movie_id]['count'] += 1
+            movie_scores[movie_id]['methods'].append('content')
+            movie_scores[movie_id]['movie'] = rec['movie']
+            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
+        
+        for rec in collab_recs:
+            movie_id = rec['movie'].id
+            movie_scores[movie_id]['score'] += rec['score'] * weights['collaborative']
+            movie_scores[movie_id]['count'] += 1
+            movie_scores[movie_id]['methods'].append('collaborative')
+            movie_scores[movie_id]['movie'] = rec['movie']
+            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
+        
+        for rec in pop_recs:
+            movie_id = rec['movie'].id
+            movie_scores[movie_id]['score'] += rec['score'] * weights['popularity']
+            movie_scores[movie_id]['count'] += 1
+            movie_scores[movie_id]['methods'].append('popularity')
+            movie_scores[movie_id]['movie'] = rec['movie']
+            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
+        
+        # Normaliser par le nombre de méthodes qui ont recommandé ce film
+        for movie_id in movie_scores:
+            movie_scores[movie_id]['final_score'] = movie_scores[movie_id]['score'] / movie_scores[movie_id]['count']
+        
+        # Trier et retourner les meilleurs
+        sorted_movies = sorted(movie_scores.items(), key=lambda x: x[1]['final_score'], reverse=True)
+        
+        recommendations = []
+        for movie_id, data in sorted_movies[:n_recommendations]:
+            recommendations.append({
+                'movie': data['movie'],
+                'predicted_rating': data['predicted_rating'],
+                'score': data['final_score'],
+                'method': 'hybrid (' + '+'.join(set(data['methods'])) + ')'
+            })
+        
+        return recommendations
+    
+    # ============================================
+# COLD START - POUR NOUVEAUX UTILISATEURS
+# ============================================
+
+class ColdStartRecommender:
+    """Gère les nouveaux utilisateurs sans historique"""
+    
+    def __init__(self):
+        self.popularity_rec = PopularityRecommender()
+    
+    def get_onboarding_recommendations(self, user, n_recommendations=10):
+        """
+        Films populaires variés pour découvrir les goûts (sans préférences)
+        """
+        genres = ['Action', 'Comedy', 'Drama', 'Romance', 'Sci-Fi', 'Thriller', 'Animation', 'Adventure']
+        recommendations = []
+        
+        for genre in genres:
+            # SEUIL RÉDUIT : 1 au lieu de 100
+            movies = Movie.objects.filter(
+                genres__contains=genre,
+                rating__isnull=False
+            ).annotate(
+                avg_rating=Avg('rating__rating'),
+                count=Count('rating')
+            ).filter(count__gte=1).order_by('-avg_rating')[:2]  # ← MODIFIÉ : 1 au lieu de 100
+            
+            for movie in movies:
+                if movie not in [r['movie'] for r in recommendations]:
+                    recommendations.append({
+                        'movie': movie,
+                        'predicted_rating': movie.avg_rating or 3.5,
+                        'score': (movie.avg_rating or 3.5) / 5.0,
+                        'method': 'onboarding_popular',
+                        'reason': f'Populaire en {genre}'
+                    })
+        
+        # Si toujours vide, prendre tous les films
+        if not recommendations:
+            movies = Movie.objects.all()[:n_recommendations]
+            for movie in movies:
+                recommendations.append({
+                    'movie': movie,
+                    'predicted_rating': 3.5,
+                    'score': 0.7,
+                    'method': 'default',
+                    'reason': 'Film disponible'
+                })
+        
+        return recommendations[:n_recommendations]
+    
+    def get_genre_discovery_recommendations(self, user, selected_genres, n_recommendations=10):
+        """
+        Basé sur les genres choisis pendant l'onboarding
+        """
+        recommendations = []
+        
+        for genre in selected_genres:
+            # SEUIL RÉDUIT : 1 au lieu de 50
+            movies = Movie.objects.filter(
+                genres__contains=genre,
+                rating__isnull=False
+            ).annotate(
+                avg_rating=Avg('rating__rating'),
+                count=Count('rating')
+            ).filter(count__gte=1).order_by('-avg_rating')[:3]  # ← MODIFIÉ : 1 au lieu de 50
+            
+            for movie in movies:
+                if movie not in [r['movie'] for r in recommendations]:
+                    recommendations.append({
+                        'movie': movie,
+                        'predicted_rating': movie.avg_rating or 3.5,
+                        'score': (movie.avg_rating or 3.5) / 5.0,
+                        'method': 'genre_preference',
+                        'reason': f'Basé sur {genre}'
+                    })
+        
+        # Si pas assez de films avec les genres sélectionnés, compléter avec tous les films
+        if len(recommendations) < n_recommendations:
+            existing_ids = [r['movie'].id for r in recommendations]
+            remaining = Movie.objects.exclude(id__in=existing_ids)[:n_recommendations - len(recommendations)]
+            for movie in remaining:
+                recommendations.append({
+                    'movie': movie,
+                    'predicted_rating': 3.5,
+                    'score': 0.7,
+                    'method': 'filler',
+                    'reason': 'Complément'
+                })
+        
+        return recommendations[:n_recommendations]
+
+
+# ============================================
+# MODIFICATION DE HYBRID RECOMMENDER
+# ============================================
+
+# AJOUTEZ CETTE MÉTHODE À LA CLASSE HybridRecommender EXISTANTE :
+# (Copiez tout le fichier ci-dessous)
 
 class HybridRecommender:
     def __init__(self):
@@ -253,79 +463,12 @@ class HybridRecommender:
         
         return recommendations
     
-    # recommender.py - Ajouts pour le cold start
-
-class ColdStartRecommender:
-    """Gère les nouveaux utilisateurs sans historique"""
-    
-    def __init__(self):
-        self.popularity_rec = PopularityRecommender()
-    
-    def get_onboarding_recommendations(self, user, n_recommendations=10):
-        """
-        Étape 1 : Films populaires variés pour découvrir les goûts
-        """
-        # Sélectionner des films populaires de genres variés
-        from django.db.models import Avg, Count
-        
-        genres = ['Action', 'Comedy', 'Drama', 'Romance', 'Sci-Fi', 'Thriller', 'Animation']
-        recommendations = []
-        
-        for genre in genres:
-            movies = Movie.objects.filter(
-                genres__contains=genre,
-                rating__isnull=False
-            ).annotate(
-                avg_rating=Avg('rating__rating'),
-                count=Count('rating')
-            ).filter(count__gte=100).order_by('-avg_rating')[:2]
-            
-            for movie in movies:
-                if movie not in [r['movie'] for r in recommendations]:
-                    recommendations.append({
-                        'movie': movie,
-                        'predicted_rating': movie.avg_rating,
-                        'score': movie.avg_rating / 5.0,
-                        'method': 'onboarding_popular',
-                        'reason': f'Populaire en {genre}'
-                    })
-        
-        return recommendations[:n_recommendations]
-    
-    def get_genre_discovery_recommendations(self, user, selected_genres, n_recommendations=10):
-        """
-        Étape 2 : Basé sur les genres choisis pendant l'onboarding
-        """
-        recommendations = []
-        
-        for genre in selected_genres:
-            movies = Movie.objects.filter(
-                genres__contains=genre,
-                rating__isnull=False
-            ).annotate(
-                avg_rating=Avg('rating__rating'),
-                count=Count('rating')
-            ).filter(count__gte=50).order_by('-avg_rating')[:3]
-            
-            for movie in movies:
-                if movie not in [r['movie'] for r in recommendations]:
-                    recommendations.append({
-                        'movie': movie,
-                        'predicted_rating': movie.avg_rating,
-                        'score': movie.avg_rating / 5.0,
-                        'method': 'genre_preference',
-                        'reason': f'Basé sur votre intérêt pour {genre}'
-                    })
-        
-        return recommendations[:n_recommendations]
-
-
-class HybridRecommender:
-    # ... méthode existante ...
-    
+    # ============================================
+    # MÉTHODE CLÉ POUR NOUVEAUX UTILISATEURS
+    # ============================================
     def get_recommendations_for_new_user(self, user, onboarding_data=None, n_recommendations=10):
         """
-        Stratégie spéciale pour nouveaux utilisateurs
+        Stratégie spéciale pour nouveaux utilisateurs (cold start)
         """
         cold_start = ColdStartRecommender()
         

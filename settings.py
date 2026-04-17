@@ -6,11 +6,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'movies', # notre application
+    'movies.apps.MoviesConfig', # notre application
 ]
 
 # Configuration pour le dataset MovieLens
-MOVIELENS_PATH = 'D:\Cours master et enregistrement\S4\S4 PFE\application Django\App\ml-latest-small'  # Chemin vers le dataset
+MOVIELENS_PATH = 'D:\\Cours master et enregistrement\\S4\\S4 PFE\\application Django\\App\\ml-latest-small'  # Chemin vers le dataset
 
 # Commandes pour démarrer
 """

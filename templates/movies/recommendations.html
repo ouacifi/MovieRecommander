@@ -6,11 +6,12 @@
 {% block content %}
 <h1 style="margin-bottom: 2rem;">Vos Recommandations Personnalisées</h1>
 
+<!-- SECTION HYBRIDE -->
 <div class="recommender-section">
     <h2 class="recommender-title">🎯 Hybride (Content + Collaboratif + Popularité)</h2>
     <div class="movie-grid">
         {% for rec in hybrid_recommendations %}
-        <div class="movie-card" onclick="location.href='{% url 'movie_detail' rec.movie.id %}'">
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
             <div class="movie-poster" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">🎯</div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
@@ -18,15 +19,18 @@
                 <div style="color: #e50914; font-weight: bold;">Prédit: {{ rec.predicted_rating|floatformat:1 }}/5</div>
             </div>
         </div>
+        {% empty %}
+        <p style="color: #666;">Aucune recommandation hybride disponible.</p>
         {% endfor %}
     </div>
 </div>
 
+<!-- SECTION CONTENT-BASED -->
 <div class="recommender-section">
     <h2 class="recommender-title">📚 Basé sur le Contenu (Genres)</h2>
     <div class="movie-grid">
         {% for rec in content_recommendations %}
-        <div class="movie-card" onclick="location.href='{% url 'movie_detail' rec.movie.id %}'">
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
             <div class="movie-poster" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">📚</div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
@@ -34,15 +38,18 @@
                 <div style="color: #4facfe; font-weight: bold;">Prédit: {{ rec.predicted_rating|floatformat:1 }}/5</div>
             </div>
         </div>
+        {% empty %}
+        <p style="color: #666;">Aucune recommandation basée sur le contenu.</p>
         {% endfor %}
     </div>
 </div>
 
+<!-- SECTION COLLABORATIVE -->
 <div class="recommender-section">
     <h2 class="recommender-title">👥 Filtrage Collaboratif (Utilisateurs similaires)</h2>
     <div class="movie-grid">
         {% for rec in collaborative_recommendations %}
-        <div class="movie-card" onclick="location.href='{% url 'movie_detail' rec.movie.id %}'">
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
             <div class="movie-poster" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">👥</div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
@@ -50,15 +57,18 @@
                 <div style="color: #fa709a; font-weight: bold;">Prédit: {{ rec.predicted_rating|floatformat:1 }}/5</div>
             </div>
         </div>
+        {% empty %}
+        <p style="color: #666;">Aucune recommandation collaborative disponible.</p>
         {% endfor %}
     </div>
 </div>
 
+<!-- SECTION POPULARITÉ -->
 <div class="recommender-section">
     <h2 class="recommender-title">🔥 Les Plus Populaires</h2>
     <div class="movie-grid">
         {% for rec in popularity_recommendations %}
-        <div class="movie-card" onclick="location.href='{% url 'movie_detail' rec.movie.id %}'">
+        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
             <div class="movie-poster" style="background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); color: #333;">🔥</div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
@@ -66,6 +76,8 @@
                 <div style="color: #ff6b6b; font-weight: bold;">Note moyenne: {{ rec.predicted_rating|floatformat:1 }}/5</div>
             </div>
         </div>
+        {% empty %}
+        <p style="color: #666;">Aucun film populaire trouvé.</p>
         {% endfor %}
     </div>
 </div>

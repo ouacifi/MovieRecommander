@@ -45,7 +45,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'movies', ] # notre application]}
+    'movies.apps.MoviesConfig', ] # notre application]}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
