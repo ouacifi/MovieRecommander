@@ -17,7 +17,7 @@ def is_admin(user):
     return user.is_staff or user.is_superuser
 
 # Vues publiques
-def movie_list(request):
+'''def movie_list(request):
     movies = Movie.objects.annotate(
         avg_rating=Avg('rating__rating'),
         rating_count=Count('rating')
@@ -28,6 +28,30 @@ def movie_list(request):
     movies = paginator.get_page(page)
     
     return render(request, 'movies/movie_list.html', {'movies': movies})
+'''
+def movie_list(request):
+    query = request.GET.get('q', '')
+
+    movies_qs = Movie.objects.annotate(
+        avg_rating=Avg('rating__rating'),
+        rating_count=Count('rating')
+    )
+
+    # 🔍 Si l'utilisateur cherche un film
+    if query:
+        movies_qs = movies_qs.filter(title__icontains=query)
+
+    movies_qs = movies_qs.order_by('-avg_rating')
+
+    paginator = Paginator(movies_qs, 20)
+    page = request.GET.get('page')
+    movies = paginator.get_page(page)
+
+    return render(request, 'movies/movie_list.html', {
+        'movies': movies,
+        'query': query
+    })
+
 
 def movie_detail(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
