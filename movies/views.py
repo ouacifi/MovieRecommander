@@ -14,6 +14,7 @@ from .tensor_recommender import TensorRecommender   #, TensorRecommenderWithGenr
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from .models import Movie
+from .evaluation import analyze_sparsity
 
 @require_http_methods(["GET"])
 def fetch_movie_image(request, movie_id):
@@ -479,3 +480,9 @@ def tensor_recommendations(request):
         }
     
     return render(request, 'movies/recommendations.html', context)
+
+#analyse de sparsité de la matrice utilisateur-item
+def sparsity_analysis(request):
+    """Vue pour afficher l'analyse de sparsité (PFE)"""
+    context = analyze_sparsity()
+    return render(request, 'movies/sparsity_analysis.html', context)
