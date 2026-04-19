@@ -4,6 +4,8 @@ from django.db.models import Avg
 from sklearn.metrics import mean_squared_error, mean_absolute_error
 from collections import defaultdict
 from .models import Rating, RecommendationLog, EvaluationMetric
+from django.db.models import Count, Avg
+from .models import Rating, Movie
 
 class RecommenderEvaluator:
     def __init__(self):
@@ -252,3 +254,78 @@ class RecommenderEvaluator:
                 comparison[key][item['recommender_type']] = metric.metric_value
         
         return comparison
+    
+    # movies/evaluation.py
+    # Analyse de la sparsité de la matrice utilisateur-item
+def analyze_sparsity():
+    """
+    Analyse complète de la sparsité de la matrice utilisateur-item
+    Retourne les métriques clés pour le PFE
+    """
+    # Nombres de base
+    n_users = Rating.objects.values('user').distinct().count()
+    n_movies = Movie.objects.count()
+    n_ratings = Rating.objects.count()
+    
+    # Matrice complète possible
+    total_possible = n_users * n_movies
+    
+    # Taux de sparsité
+    sparsity_ratio = 1 - (n_ratings / total_possible) if total_possible > 0 else 0
+    
+    # Distribution des ratings par utilisateur
+    user_activity = Rating.objects.values('user').annotate(
+        count=Count('id')
+    ).order_by('-count')
+    
+    # Statistiques d'activité
+    ratings_per_user = [u['count'] for u in user_activity]
+    avg_ratings_per_user = np.mean(ratings_per_user) if ratings_per_user else 0
+    median_ratings_per_user = np.median(ratings_per_user) if ratings_per_user else 0
+    
+    # Distribution des ratings par film
+    movie_popularity = Rating.objects.values('movie').annotate(
+        count=Count('id')
+    ).order_by('-count')
+    
+    ratings_per_movie = [m['count'] for m in movie_popularity]
+    avg_ratings_per_movie = np.mean(ratings_per_movie) if ratings_per_movie else 0
+    median_ratings_per_movie = np.median(ratings_per_movie) if ratings_per_movie else 0
+    
+    # Utilisateurs très actifs vs inactifs
+    very_active_users = sum(1 for x in ratings_per_user if x > avg_ratings_per_user * 2)
+    inactive_users = sum(1 for x in ratings_per_user if x == 1)
+    
+    # Films populaires vs non notés
+    popular_movies = sum(1 for x in ratings_per_movie if x > avg_ratings_per_movie * 2)
+    unpopular_movies = sum(1 for x in ratings_per_movie if x == 1)
+    
+    return {
+        'n_users': n_users,
+        'n_movies': n_movies,
+        'n_ratings': n_ratings,
+        'total_possible': total_possible,
+        'sparsity_ratio': sparsity_ratio,
+        'sparsity_percentage': round(sparsity_ratio * 100, 4),
+        'density_percentage': round((1 - sparsity_ratio) * 100, 4),
+        
+        # Par utilisateur
+        'avg_ratings_per_user': round(avg_ratings_per_user, 2),
+        'median_ratings_per_user': median_ratings_per_user,
+        'max_ratings_per_user': max(ratings_per_user) if ratings_per_user else 0,
+        'min_ratings_per_user': min(ratings_per_user) if ratings_per_user else 0,
+        'very_active_users': very_active_users,
+        'inactive_users': inactive_users,
+        
+        # Par film
+        'avg_ratings_per_movie': round(avg_ratings_per_movie, 2),
+        'median_ratings_per_movie': median_ratings_per_movie,
+        'max_ratings_per_movie': max(ratings_per_movie) if ratings_per_movie else 0,
+        'min_ratings_per_movie': min(ratings_per_movie) if ratings_per_movie else 0,
+        'popular_movies': popular_movies,
+        'unpopular_movies': unpopular_movies,
+        
+        # Distributions pour graphiques
+        'user_activity_distribution': ratings_per_user[:50],  # Top 50 pour le graphique
+        'movie_popularity_distribution': ratings_per_movie[:50],  # Top 50 pour le graphique
+    }
