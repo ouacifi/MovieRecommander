@@ -28,4 +28,7 @@ urlpatterns = [
 
     # Dans movies/urls.py, tensor recommenders are now handled in a different way:
      path('tensor/', views.tensor_recommendations, name='tensor_recommendations'),
+
+    # API pour récupérer les images TMDB à la demande (optionnel, peut être utilisé pour pré-charger ou récupérer à la volée)
+    path('api/movie/<int:movie_id>/image/', views.fetch_movie_image, name='movie_image'),
 ]

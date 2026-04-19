@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 """
 Django settings for monProjet1 project.
 
@@ -10,8 +12,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
-from pathlib import Path
-import os
+
 
 
 # Ajoutez à la fin du fichier :
@@ -34,6 +35,10 @@ SECRET_KEY = 'django-insecure-1wy(bd-jv4t5zn51^0s066swa7a9-&%kmo@iq@ti)#qus@0jqa
 DEBUG = True
 
 ALLOWED_HOSTS = []
+
+
+#clé api tmdb
+TMDB_API_KEY = '809790dbe661380be5de23ff90451266'  # Remplacez par
 
 
 # Application definition
@@ -123,4 +128,18 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATICFILES_DIRS = [
+    BASE_DIR / "static",  # Dossier static global
+    BASE_DIR / "movies" / "static",  # Dossier static de l'app movies
+]
+
+# Pour la production (pas nécessaire en dev)
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Media files (si vous téléchargez des images localement plus tard)
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# TMDB API Key
+TMDB_API_KEY = '809790dbe661380be5de23ff90451266'  # ← METTEZ VOTRE VRAIE CLÉ ICI

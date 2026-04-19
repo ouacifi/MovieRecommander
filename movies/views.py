@@ -10,8 +10,28 @@ from movies.models import Movie, Rating, RecommendationLog, EvaluationMetric
 from .recommender import ContentBasedRecommender, CollaborativeFilteringRecommender, PopularityRecommender, HybridRecommender
 from .evaluation import RecommenderEvaluator
 from .forms import UserForm, RatingForm
-from .tensor_recommender import TensorRecommender #, TensorRecommenderWithGenre
-from .tensor_recommender import TensorRecommender #, TensorRecommenderWithGenres
+from .tensor_recommender import TensorRecommender   #, TensorRecommenderWithGenre
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+from .models import Movie
+
+@require_http_methods(["GET"])
+def fetch_movie_image(request, movie_id):
+    """Vue API pour récupérer l'image d'un film spécifique"""
+    try:
+        movie = Movie.objects.get(id=movie_id)
+        # Déclenche la récupération TMDB si nécessaire
+        poster_url = movie.get_poster_url()
+        
+        return JsonResponse({
+            'success': True,
+            'poster_url': poster_url,
+            'has_image': 'tmdb.org' in poster_url
+        })
+    except Movie.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Film non trouvé'})
+    
+
 
 def is_admin(user):
     return user.is_staff or user.is_superuser

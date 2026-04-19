@@ -1,10 +1,12 @@
 <!-- templates/movies/movie_list.html -->
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Films - MovieRec{% endblock %}
 
 {% block content %}
 <h1 style="margin-bottom: 2rem;">Tous les Films</h1>
+
 <form method="get" style="margin-bottom: 2rem; text-align:center;">
     <input type="text" name="q" placeholder="Rechercher un film..."
            value="{{ query }}"
@@ -15,10 +17,29 @@
         <a href="{% url 'movie_list' %}" class="btn btn-secondary">Réinitialiser</a>
     {% endif %}
 </form>
+
 <div class="movie-grid">
     {% for movie in movies %}
-    <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie.id %}`">
-        <div class="movie-poster">🎬</div>
+    <!-- AJOUTER data-movie-id ICI -->
+    <div class="movie-card" data-movie-id="{{ movie.id }}" onclick="location.href=`{% url 'movie_detail' movie.id %}`">
+        
+        <!-- REMPLACER l'emoji par une vraie image -->
+        <div class="poster-wrapper">
+            <img src="{{ movie.get_poster_url }}" 
+                 alt="{{ movie.title }}"
+                 class="movie-poster-img"
+                 id="poster-{{ movie.id }}"
+                 loading="lazy"
+                 onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+            
+            <!-- Loader si pas d'image en base -->
+            {% if not movie.poster_path %}
+            <div class="image-loader" id="loader-{{ movie.id }}">
+                <span>🎬</span>
+            </div>
+            {% endif %}
+        </div>
+        
         <div class="movie-info">
             <div class="movie-title">{{ movie.title }}</div>
             <div class="movie-genres">{{ movie.genres|truncatechars:30 }}</div>
@@ -41,4 +62,55 @@
         <a href="?page={{ movies.next_page_number }}" class="btn btn-secondary">Suivant →</a>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Styles pour les posters */
+.poster-wrapper {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.movie-poster-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Cacher l'image tant que c'est le placeholder */
+.movie-poster-img[src*="placeholder"] {
+    opacity: 0;
+}
+
+/* Montrer l'image quand c'est TMDB */
+.movie-poster-img[src*="tmdb.org"] {
+    opacity: 1;
+}
+
+/* Montrer l'image quand elle est chargée */
+.movie-poster-img.loaded {
+    opacity: 1;
+}
+
+.image-loader {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    pointer-events: none;
+    transition: opacity 0.3s;
+}
+
+/* Cacher le loader quand l'image est chargée */
+.movie-poster-img.loaded + .image-loader,
+.movie-poster-img[src*="tmdb.org"] + .image-loader {
+    opacity: 0;
+}
+</style>
 {% endblock %}
