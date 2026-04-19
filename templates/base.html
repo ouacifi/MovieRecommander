@@ -60,6 +60,7 @@
         <li><a href="{% url 'user_stats' %}">Mes Stats</a></li>
         <li><a href="{% url 'evaluation_dashboard' %}">Évaluation</a></li>
         <li><a href="{% url 'tensor_recommendations' %}">Tensor</a></li>
+        <li><a href="{% url 'sparsity_analysis' %}">Sparsité</a></li>
         {% if user.is_staff %}
             <li><a href="{% url 'admin_dashboard' %}">Admin</a></li>
         {% endif %}
