@@ -1,6 +1,6 @@
 <!-- templates/movies/recommendations.html -->
 {% extends 'base.html' %}
-
+{% load static %}
 {% block title %}Recommandations - MovieRec{% endblock %}
 
 {% block content %}
@@ -11,8 +11,20 @@
     <h2 class="recommender-title">🎯 Hybride (Content + Collaboratif + Popularité)</h2>
     <div class="movie-grid">
         {% for rec in hybrid_recommendations %}
-        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
-            <div class="movie-poster" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">🎯</div>
+        <div class="movie-card" data-movie-id="{{ rec.movie.id }}" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
+            <div class="poster-wrapper">
+                <img src="{{ rec.movie.get_poster_url }}" 
+                     alt="{{ rec.movie.title }}"
+                     class="movie-poster-img"
+                     id="poster-hybrid-{{ rec.movie.id }}"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+                {% if not rec.movie.poster_path %}
+                <div class="image-loader" id="loader-hybrid-{{ rec.movie.id }}">
+                    <span>🎯</span>
+                </div>
+                {% endif %}
+            </div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
                 <div class="movie-genres">{{ rec.movie.genres }}</div>
@@ -30,8 +42,20 @@
     <h2 class="recommender-title">📚 Basé sur le Contenu (Genres)</h2>
     <div class="movie-grid">
         {% for rec in content_recommendations %}
-        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
-            <div class="movie-poster" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">📚</div>
+        <div class="movie-card" data-movie-id="{{ rec.movie.id }}" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
+            <div class="poster-wrapper">
+                <img src="{{ rec.movie.get_poster_url }}" 
+                     alt="{{ rec.movie.title }}"
+                     class="movie-poster-img"
+                     id="poster-content-{{ rec.movie.id }}"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+                {% if not rec.movie.poster_path %}
+                <div class="image-loader" id="loader-content-{{ rec.movie.id }}">
+                    <span>📚</span>
+                </div>
+                {% endif %}
+            </div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
                 <div class="movie-genres">{{ rec.movie.genres }}</div>
@@ -49,8 +73,20 @@
     <h2 class="recommender-title">👥 Filtrage Collaboratif (Utilisateurs similaires)</h2>
     <div class="movie-grid">
         {% for rec in collaborative_recommendations %}
-        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
-            <div class="movie-poster" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">👥</div>
+        <div class="movie-card" data-movie-id="{{ rec.movie.id }}" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
+            <div class="poster-wrapper">
+                <img src="{{ rec.movie.get_poster_url }}" 
+                     alt="{{ rec.movie.title }}"
+                     class="movie-poster-img"
+                     id="poster-collab-{{ rec.movie.id }}"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+                {% if not rec.movie.poster_path %}
+                <div class="image-loader" id="loader-collab-{{ rec.movie.id }}">
+                    <span>👥</span>
+                </div>
+                {% endif %}
+            </div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
                 <div class="movie-genres">{{ rec.movie.genres }}</div>
@@ -68,8 +104,20 @@
     <h2 class="recommender-title">🔥 Les Plus Populaires</h2>
     <div class="movie-grid">
         {% for rec in popularity_recommendations %}
-        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
-            <div class="movie-poster" style="background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); color: #333;">🔥</div>
+        <div class="movie-card" data-movie-id="{{ rec.movie.id }}" onclick="location.href=`{% url 'movie_detail' movie_id=rec.movie.id %}`">
+            <div class="poster-wrapper">
+                <img src="{{ rec.movie.get_poster_url }}" 
+                     alt="{{ rec.movie.title }}"
+                     class="movie-poster-img"
+                     id="poster-pop-{{ rec.movie.id }}"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+                {% if not rec.movie.poster_path %}
+                <div class="image-loader" id="loader-pop-{{ rec.movie.id }}">
+                    <span>🔥</span>
+                </div>
+                {% endif %}
+            </div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
                 <div class="movie-genres">{{ rec.movie.genres }}</div>
@@ -82,7 +130,7 @@
     </div>
 </div>
 
-
+<!-- SECTION TENSOR -->
 <div class="recommender-section">
     <h2 class="recommender-title">🔷 Décomposition Tensorielle (Contexte Temporel)</h2>
     <p style="color: #666; margin-bottom: 1rem;">
@@ -91,9 +139,19 @@
     </p>
     <div class="movie-grid">
         {% for rec in tensor_recommendations|slice:":5" %}
-        <div class="movie-card" onclick="location.href=`{% url 'movie_detail' rec.movie.id %}`">
-            <div class="movie-poster" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                🔷
+        <div class="movie-card" data-movie-id="{{ rec.movie.id }}" onclick="location.href=`{% url 'movie_detail' rec.movie.id %}`">
+            <div class="poster-wrapper">
+                <img src="{{ rec.movie.get_poster_url }}" 
+                     alt="{{ rec.movie.title }}"
+                     class="movie-poster-img"
+                     id="poster-tensor-{{ rec.movie.id }}"
+                     loading="lazy"
+                     onerror="this.onerror=null; this.src='https://via.placeholder.com/500x750?text=No+Image';">
+                {% if not rec.movie.poster_path %}
+                <div class="image-loader" id="loader-tensor-{{ rec.movie.id }}">
+                    <span>🔷</span>
+                </div>
+                {% endif %}
             </div>
             <div class="movie-info">
                 <div class="movie-title">{{ rec.movie.title }}</div>
@@ -106,4 +164,100 @@
         {% endfor %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Styles pour les posters avec images */
+.poster-wrapper {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.movie-poster-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.3s;
+}
+
+/* Cacher l'image tant que c'est le placeholder */
+.movie-poster-img[src*="placeholder"] {
+    opacity: 0;
+}
+
+/* Montrer l'image quand c'est TMDB ou chargée */
+.movie-poster-img[src*="tmdb.org"],
+.movie-poster-img.loaded {
+    opacity: 1;
+}
+
+.image-loader {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    pointer-events: none;
+    transition: opacity 0.3s;
+}
+
+/* Cacher le loader quand l'image est chargée */
+.movie-poster-img.loaded + .image-loader,
+.movie-poster-img[src*="tmdb.org"] + .image-loader {
+    opacity: 0;
+}
+
+/* Garder les styles existants */
+.recommender-section {
+    margin-bottom: 3rem;
+}
+
+.recommender-title {
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #333;
+}
+
+.movie-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 25px;
+}
+
+.movie-card {
+    background: #1a1a1a;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform 0.3s, box-shadow 0.3s;
+    cursor: pointer;
+}
+
+.movie-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+}
+
+.movie-info {
+    padding: 15px;
+}
+
+.movie-title {
+    font-weight: bold;
+    margin-bottom: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.movie-genres {
+    color: #888;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+</style>
 {% endblock %}
