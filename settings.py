@@ -7,6 +7,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'movies.apps.MoviesConfig', # notre application
+    'django.contrib.humanize',
 ]
 
 # Configuration pour le dataset MovieLens
