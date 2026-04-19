@@ -1,0 +1,210 @@
+<!-- templates/movies/sparsity_analysis.html -->
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Analyse de Sparsité  - MovieRec{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>📊 Analyse de la Sparsité</h1>
+    <p class="subtitle">Problématique centrale des systèmes de recommandation</p>
+    
+    <!-- Métriques principales -->
+    <div class="metrics-grid">
+        <div class="metric-card highlight">
+            <div class="metric-value" style="color: #e50914;">{{ sparsity_percentage }}%</div>
+            <div class="metric-label">Taux de Sparsité</div>
+            <div class="metric-desc">Pourcentage de la matrice non renseigné</div>
+        </div>
+        
+        <div class="metric-card">
+            <div class="metric-value">{{ density_percentage }}%</div>
+            <div class="metric-label">Densité</div>
+            <div class="metric-desc">Pourcentage de la matrice renseigné</div>
+        </div>
+        
+        <div class="metric-card">
+            <div class="metric-value">{{ n_users }}</div>
+            <div class="metric-label">Utilisateurs</div>
+        </div>
+        
+        <div class="metric-card">
+            <div class="metric-value">{{ n_movies }}</div>
+            <div class="metric-label">Films</div>
+        </div>
+        
+        <div class="metric-card">
+            <div class="metric-value">{{ n_ratings }}</div>
+            <div class="metric-label">Ratings</div>
+        </div>
+        
+        <div class="metric-card">
+            <div class="metric-value">{{ total_possible|intcomma }}</div>
+            <div class="metric-label">Possibilités totales</div>
+        </div>
+    </div>
+    
+    <!-- Impact sur la recommandation -->
+    <div class="analysis-section">
+        <h2>🔍 Impact sur la Recommandation</h2>
+        <div class="impact-grid">
+            <div class="impact-item">
+                <h3>Cold Start</h3>
+                <p>{{ inactive_users }} utilisateurs n'ont noté qu'un seul film</p>
+                <p>{{ unpopular_movies }} films n'ont reçu qu'une seule note</p>
+            </div>
+            <div class="impact-item">
+                <h3>Long Tail</h3>
+                <p>{{ very_active_users }} utilisateurs très actifs (plus de {{ avg_ratings_per_user|floatformat:0 }}×2 notes)</p>
+                <p>{{ popular_movies }} films très populaires</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Distribution -->
+    <div class="charts-section">
+        <h2>📈 Distributions</h2>
+        <div class="chart-container">
+            <h3>Activité des utilisateurs (Top 50)</h3>
+            <div class="bar-chart" id="userChart"></div>
+        </div>
+        <div class="chart-container">
+            <h3>Popularité des films (Top 50)</h3>
+            <div class="bar-chart" id="movieChart"></div>
+        </div>
+    </div>
+    
+    <!-- Pourquoi le tenseur aide -->
+    <div class="tensor-advantage">
+        <h2>✅ Pourquoi la Décomposition Tensorielle ?</h2>
+        <ul>
+            <li><strong>Contexte temporel :</strong> Le tenseur ajoute une dimension (heure, jour) qui enrichit les données</li>
+            <li><strong>Moins de sparsité relative :</strong> Chaque contexte a sa propre densité</li>
+            <li><strong>Meilleure généralisation :</strong> CP décompose même avec données éparses</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+.subtitle { color: #888; margin-bottom: 2rem; }
+
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 3rem;
+}
+
+.metric-card {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.metric-card.highlight {
+    border: 2px solid #e50914;
+    background: linear-gradient(135deg, #1a1a1a 0%, #2d1f1f 100%);
+}
+
+.metric-value {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: #fff;
+    margin-bottom: 5px;
+}
+
+.metric-label {
+    font-size: 1.1rem;
+    color: #ccc;
+    margin-bottom: 5px;
+}
+
+.metric-desc {
+    font-size: 0.85rem;
+    color: #666;
+}
+
+.analysis-section, .charts-section, .tensor-advantage {
+    background: #1a1a1a;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+}
+
+.impact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 1rem;
+}
+
+.impact-item {
+    background: #252525;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.impact-item h3 { color: #e50914; margin-bottom: 10px; }
+
+.bar-chart {
+    height: 300px;
+    background: #252525;
+    border-radius: 8px;
+    margin-top: 1rem;
+    display: flex;
+    align-items: flex-end;
+    padding: 10px;
+    gap: 2px;
+}
+
+.bar {
+    flex: 1;
+    background: linear-gradient(to top, #e50914, #ff6b6b);
+    min-width: 2px;
+    border-radius: 2px 2px 0 0;
+}
+
+.tensor-advantage ul {
+    list-style: none;
+    padding: 0;
+}
+
+.tensor-advantage li {
+    padding: 10px 0;
+    border-bottom: 1px solid #333;
+}
+
+.tensor-advantage li:before {
+    content: "→ ";
+    color: #e50914;
+    font-weight: bold;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+{{ user_activity_distribution|json_script:"user-data" }}
+{{ movie_popularity_distribution|json_script:"movie-data" }}
+<script>
+const userData = JSON.parse(document.getElementById('user-data').textContent);
+const movieData = JSON.parse(document.getElementById('movie-data').textContent);
+
+function createBars(data, containerId) {
+    const container = document.getElementById(containerId);
+    const max = Math.max(...data);
+    data.forEach(value => {
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.height = (value / max * 100) + '%';
+        bar.title = value + ' ratings';
+        container.appendChild(bar);
+    });
+}
+
+createBars(userData, 'userChart');
+createBars(movieData, 'movieChart');
+</script>
+{% endblock %}
