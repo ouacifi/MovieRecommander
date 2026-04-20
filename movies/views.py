@@ -15,7 +15,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from .models import Movie
 from .evaluation import analyze_sparsity
-#from .evaluation import analyze_tensor_rank_impact, compare_matrix_vs_tensor
+from .evaluation import analyze_tensor_rank_impact
 from .evaluation import evaluate_matrix_vs_tensor
 from django.shortcuts import render
 import numpy as np
