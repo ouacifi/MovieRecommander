@@ -9,6 +9,8 @@ from collections import defaultdict
 from django.db.models import Avg, Count  
 from .models import Movie, Rating, RecommendationLog ,EvaluationMetric
 
+
+
 class ContentBasedRecommender:
     def __init__(self):
         self.tfidf_matrix = None
@@ -482,3 +484,103 @@ class HybridRecommender:
         else:
             # Aucune info -> films populaires variés
             return cold_start.get_onboarding_recommendations(user, n_recommendations)
+        
+
+# ============================================
+# RECOMMANDATION TENSORIELLE (OPTIONNELLE )
+# ============================================
+
+class TensorRecommender:
+    """
+    Recommandation tensorielle : User × Movie × Context
+    Context = période de la journée simulée (morning, afternoon, evening)
+    Décomposition simulée CP via SVD sur unfolding
+    """
+
+    def __init__(self, rank=3):
+        self.rank = rank
+        self.tensor = None
+        self.user_ids = []
+        self.movie_ids = []
+        self.contexts = ['morning', 'afternoon', 'evening']
+        self.U = None
+        self.M = None
+        self.C = None
+        self._build_tensor()
+        self._factorize()
+
+    def _build_tensor(self):
+        ratings = Rating.objects.all().values('user_id', 'movie_id', 'rating')
+
+        self.user_ids = sorted(set(r['user_id'] for r in ratings))
+        self.movie_ids = sorted(set(r['movie_id'] for r in ratings))
+
+        u_index = {u: i for i, u in enumerate(self.user_ids)}
+        m_index = {m: i for i, m in enumerate(self.movie_ids)}
+
+        self.tensor = np.zeros((len(self.user_ids),
+                                len(self.movie_ids),
+                                len(self.contexts)))
+
+        for r in ratings:
+            ui = u_index[r['user_id']]
+            mi = m_index[r['movie_id']]
+
+            # Contexte simulé (important pour ton PFE)
+            context_idx = (r['movie_id'] + r['user_id']) % 3
+            self.tensor[ui, mi, context_idx] = r['rating']
+
+    def _factorize(self):
+        # Unfolding du tensor sur le mode utilisateur
+        unfolded = self.tensor.reshape(self.tensor.shape[0], -1)
+
+        U, S, Vt = np.linalg.svd(unfolded, full_matrices=False)
+        self.U = U[:, :self.rank]
+        core = np.diag(S[:self.rank]) @ Vt[:self.rank, :]
+
+        # Replier pour movie × context
+        mc = core.reshape(self.rank, self.tensor.shape[1], self.tensor.shape[2])
+        self.M = mc.mean(axis=2).T  # movie factors
+        self.C = mc.mean(axis=1).T  # context factors
+
+    def get_recommendations(self, user, n_recommendations=10):
+        if user.id not in self.user_ids:
+            return []
+
+        u_idx = self.user_ids.index(user.id)
+        user_vec = self.U[u_idx]
+
+        scores = []
+        for m_idx, movie_id in enumerate(self.movie_ids):
+            for c_idx, context in enumerate(self.contexts):
+                score = (
+                    user_vec @ self.M[m_idx] +
+                    user_vec @ self.C[c_idx]
+                )
+                scores.append((movie_id, score, context))
+
+        # Trier par score
+        scores.sort(key=lambda x: x[1], reverse=True)
+
+        # Films déjà notés
+        rated = set(Rating.objects.filter(user=user).values_list('movie_id', flat=True))
+
+        recommendations = []
+        for movie_id, score, context in scores:
+            if movie_id in rated:
+                continue
+            try:
+                movie = Movie.objects.get(movie_id=movie_id)
+                recommendations.append({
+                    'movie': movie,
+                    'predicted_rating': max(1.0, min(5.0, 3.0 + score)),
+                    'score': score,
+                    'context': context,
+                    'method': 'tensor'
+                })
+                if len(recommendations) >= n_recommendations:
+                    break
+            except Movie.DoesNotExist:
+                continue
+
+        return recommendations
