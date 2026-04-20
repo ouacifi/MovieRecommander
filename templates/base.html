@@ -1,21 +1,184 @@
 <!-- templates/base.html -->
- {% load static %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Movie Recommender{% endblock %}</title>
-        {% load static %}
+    
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f0f0f; color: #fff; }
-        .navbar { background: #1a1a1a; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
-        .navbar-brand { font-size: 1.5rem; font-weight: bold; color: #e50914; text-decoration: none; }
-        .nav-links { display: flex; gap: 2rem; list-style: none; }
-        .nav-links a { color: #fff; text-decoration: none; transition: color 0.3s; }
-        .nav-links a:hover { color: #e50914; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        
+        /* Navbar principale */
+        .navbar { 
+            background: #1a1a1a; 
+            padding: 1rem 2rem; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-bottom: 1px solid #333; 
+        }
+        
+        .navbar-brand { 
+            font-size: 1.5rem; 
+            font-weight: bold; 
+            color: #e50914; 
+            text-decoration: none; 
+        }
+        
+        /* Conteneur des liens - CORRIGÉ pour liste */
+        .nav-links { 
+            display: flex; 
+            gap: 0.5rem; 
+            list-style: none; 
+            align-items: center;
+        }
+        
+        .nav-links li {
+            position: relative;
+        }
+        
+        /* Style de base pour tous les liens */
+        .nav-links a { 
+            color: #fff; 
+            text-decoration: none; 
+            transition: all 0.3s; 
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            display: block;
+        }
+        
+        .nav-links a:hover { 
+            color: #e50914; 
+            background: rgba(229, 9, 20, 0.1);
+        }
+        
+        /* ========== DROPDOWN ANALYSES PFE ========== */
+        .dropdown {
+            position: relative;
+        }
+        
+        .dropdown > a,
+        .dropdown > button {
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: inherit;
+            font-family: inherit;
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        
+        .dropdown > a:hover,
+        .dropdown > button:hover {
+            color: #e50914;
+            background: rgba(229, 9, 20, 0.1);
+        }
+        
+        /* Flèche indicateur */
+        .dropdown > a::after,
+        .dropdown > button::after {
+            content: "▼";
+            font-size: 0.7em;
+            transition: transform 0.3s;
+        }
+        
+        .dropdown:hover > a::after,
+        .dropdown:hover > button::after {
+            transform: rotate(180deg);
+        }
+        
+        /* Contenu du dropdown (caché par défaut) */
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background: #1a1a1a;
+            min-width: 250px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid #333;
+            z-index: 1000;
+            margin-top: 5px;
+            overflow: hidden;
+            animation: fadeIn 0.2s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Afficher au survol */
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+        
+        /* Liens dans le dropdown */
+        .dropdown-content a {
+            padding: 12px 16px;
+            border-bottom: 1px solid #252525;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        
+        .dropdown-content a:last-child {
+            border-bottom: none;
+        }
+        
+        .dropdown-content a:hover {
+            background: #e50914;
+            color: white;
+            padding-left: 20px;
+        }
+        
+        /* Icônes dans le dropdown */
+        .dropdown-icon {
+            width: 20px;
+            text-align: center;
+        }
+        
+        /* Bouton de déconnexion dans la navbar */
+        .logout-form {
+            display: inline;
+            margin: 0;
+        }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-size: inherit;
+            font-family: inherit;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        
+        .logout-btn:hover {
+            color: #e50914;
+            background: rgba(229, 9, 20, 0.1);
+        }
+        
+        /* Container principal */
+        .container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 2rem; 
+        }
+        
+        /* ... (garder le reste de vos styles existants) ... */
         .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; transition: all 0.3s; text-decoration: none; display: inline-block; }
         .btn-primary { background: #e50914; color: #fff; }
         .btn-primary:hover { background: #b20710; }
@@ -43,42 +206,97 @@
         .metric-label { color: #aaa; margin-top: 0.5rem; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
         .genre-tag { display: inline-block; background: #333; padding: 0.25rem 0.75rem; border-radius: 20px; margin: 0.25rem; font-size: 0.85rem; }
-    
-    
+        
+        /* Responsive mobile */
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                height: auto;
+                padding: 1rem;
+            }
+            
+            .nav-links {
+                flex-wrap: wrap;
+                justify-content: center;
+                margin-top: 1rem;
+                gap: 0.3rem;
+            }
+            
+            .dropdown-content {
+                position: static;
+                width: 100%;
+                margin-top: 0;
+                box-shadow: none;
+                border: none;
+                background: #252525;
+                animation: none;
+            }
+            
+            .dropdown:hover .dropdown-content {
+                display: none;
+            }
+            
+            .dropdown.active .dropdown-content {
+                display: block;
+            }
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
     <nav class="navbar">
         <a href="{% url 'movie_list' %}" class="navbar-brand">🎬 MovieRec</a>
-        <!-- templates/base.html - Partie navbar corrigée -->
-
-<ul class="nav-links">
-    <li><a href="{% url 'movie_list' %}">Films</a></li>
-    {% if user.is_authenticated %}
-        <li><a href="{% url 'recommendations' %}">Recommandations</a></li>
-        <li><a href="{% url 'user_stats' %}">Mes Stats</a></li>
-        <li><a href="{% url 'evaluation_dashboard' %}">Évaluation</a></li>
-        <li><a href="{% url 'tensor_recommendations' %}">Tensor</a></li>
-        <li><a href="{% url 'sparsity_analysis' %}">Sparsité</a></li>
-        {% if user.is_staff %}
-            <li><a href="{% url 'admin_dashboard' %}">Admin</a></li>
-        {% endif %}
         
-        <!-- DÉCONNEXION PAR FORMULAIRE POST -->
-        <li>
-            <form method="post" action="{% url 'logout' %}" style="display: inline; margin: 0;">
-                {% csrf_token %}
-                <button type="submit" style="background: none; border: none; color: #fff; cursor: pointer; font-size: inherit; font-family: inherit; padding: 0;">
-                    Déconnexion ({{ user.username }})
-                </button>
-            </form>
-        </li>
-        
-    {% else %}
-        <li><a href="{% url 'login' %}">Connexion</a></li>
-    {% endif %}
-</ul>
+        <ul class="nav-links">
+            <li><a href="{% url 'movie_list' %}">Films</a></li>
+            
+            {% if user.is_authenticated %}
+                <li><a href="{% url 'recommendations' %}">Recommandations</a></li>
+                <li><a href="{% url 'user_stats' %}">Mes Stats</a></li>
+                
+                <!-- ========== DROPDOWN ANALYSES PFE ========== -->
+                <li class="dropdown">
+                    <a href="#">
+                        <span>📊</span>
+                        <span>Analyses </span>
+                    </a>
+                    <div class="dropdown-content">
+                        <a href="{% url 'sparsity_analysis' %}">
+                            <span class="dropdown-icon">📉</span>
+                            <span>Analyse de Sparsité</span>
+                        </a>
+                        <a href="{% url 'tensor_rank_analysis' %}">
+                            <span class="dropdown-icon">🔬</span>
+                            <span>Impact du Rang Tensoriel</span>
+                        </a>
+                        <a href="{% url 'matrix_vs_tensor_comparison' %}">
+                            <span class="dropdown-icon">⚔️</span>
+                            <span>Matrice vs Tenseur</span>
+                        </a>
+                    </div>
+                </li>
+                
+                <li><a href="{% url 'evaluation_dashboard' %}">Évaluation</a></li>
+                <li><a href="{% url 'tensor_recommendations' %}">Tensor</a></li>
+                
+                {% if user.is_staff %}
+                    <li><a href="{% url 'admin_dashboard' %}">Admin</a></li>
+                {% endif %}
+                
+                <!-- Déconnexion -->
+                <li>
+                    <form method="post" action="{% url 'logout' %}" class="logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="logout-btn">
+                            Déconnexion ({{ user.username }})
+                        </button>
+                    </form>
+                </li>
+                
+            {% else %}
+                <li><a href="{% url 'login' %}">Connexion</a></li>
+            {% endif %}
+        </ul>
     </nav>
     
     <div class="container">
@@ -91,8 +309,7 @@
         {% block content %}{% endblock %}
     </div>
     
-            <script src="{% static 'movies/js/movie_loader.js' %}"></script>
-
+    <script src="{% static 'movies/js/movie_loader.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
