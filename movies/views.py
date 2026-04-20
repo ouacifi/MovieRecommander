@@ -15,6 +15,15 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from .models import Movie
 from .evaluation import analyze_sparsity
+#from .evaluation import analyze_tensor_rank_impact, compare_matrix_vs_tensor
+from .evaluation import evaluate_matrix_vs_tensor
+from django.shortcuts import render
+import numpy as np
+from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from .evaluation import evaluate_matrix_vs_tensor
+
+
 
 @require_http_methods(["GET"])
 def fetch_movie_image(request, movie_id):
@@ -486,3 +495,80 @@ def sparsity_analysis(request):
     """Vue pour afficher l'analyse de sparsité (PFE)"""
     context = analyze_sparsity()
     return render(request, 'movies/sparsity_analysis.html', context)
+
+
+# Ajout de vues pour l'analyse de l'impact du rang tensoriel et la comparaison matrice vs tenseur
+
+def tensor_rank_analysis(request):
+    """Vue pour l'analyse de l'impact du rang tensoriel"""
+    if not request.user.is_authenticated:
+        return redirect('login')
+    
+    # Utiliser l'utilisateur connecté ou un utilisateur avec assez d'historique
+    user = request.user
+    
+    # Paramètres optionnels depuis URL
+    ranks = request.GET.get('ranks', '1,2,3,5,8,10')
+    rank_list = [int(x) for x in ranks.split(',')]
+    
+    results = analyze_tensor_rank_impact(user, ranks=rank_list)
+    
+    return render(request, 'movies/tensor_rank_analysis.html', {
+        'results': results,
+        'ranks_tested': rank_list
+    })
+
+def matrix_vs_tensor_comparison(request):
+    """Vue pour la comparaison Matrice vs Tenseur"""
+    if not request.user.is_authenticated:
+        return redirect('login')
+    
+    user = request.user
+    
+    # Paramètres optionnels
+    k_values = request.GET.get('k', '5,10')
+    k_list = [int(x) for x in k_values.split(',')]
+    
+    results = compare_matrix_vs_tensor(user, k_values=k_list)
+    
+    return render(request, 'movies/matrix_vs_tensor.html', {
+        'results': results,
+        'k_values': k_list
+    })
+
+
+#dashboard global avec toutes les analyses
+
+def tensor_rank_impact(request):
+    # Exemple simple d'analyse d'impact du rank
+    ranks = list(range(1, 11))
+    errors = [1 / r for r in ranks]  # simulation d'erreur
+
+    context = {
+        'ranks': ranks,
+        'errors': errors,
+    }
+    return render(request, 'tensor_rank_impact.html', context)
+
+
+
+#dashboard global avec toutes les analyses
+def dashboard(request):
+    total_movies = Movie.objects.count()
+
+    context = {
+        'total_movies': total_movies,
+    }
+    return render(request, 'dashboard.html', context)
+
+#vue pour la comparaison systématique entre approche matricielle (SVD) et tensorielle (CP)
+
+
+
+@login_required
+def compare_matrix_vs_tensor(request):
+    results = evaluate_matrix_vs_tensor(request.user)
+
+    return render(request, 'movies/matrix_vs_tensor.html', {
+        'results': results
+    })
