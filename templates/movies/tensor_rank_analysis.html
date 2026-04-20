@@ -1,0 +1,266 @@
+<!-- templates/movies/tensor_rank_analysis.html -->
+{% extends 'base.html' %}
+
+{% block title %}Analyse du Rang Tensoriel - PFE{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>🔬 Analyse de l'Impact du Rang Tensoriel</h1>
+    <p class="subtitle">Décomposition CP (Candecomp/Parafac) - Objectif PFE</p>
+    
+    {% if results.error %}
+    <div class="error-box">
+        <h3>⚠️ Erreur</h3>
+        <p>{{ results.error }}</p>
+        <p>Note: Cette analyse nécessite un utilisateur avec au moins 3 ratings.</p>
+    </div>
+    {% else %}
+    
+    <!-- Résumé -->
+    <div class="summary-box">
+        <h2>📊 Résumé de l'analyse</h2>
+        <p><strong>Utilisateur:</strong> {{ request.user.username }} ({{ results.user_ratings_count }} ratings)</p>
+        <p><strong>Rangs testés:</strong> {{ ranks_tested|join:", " }}</p>
+        {% if results.analysis.best_rank %}
+        <div class="best-rank">
+            <h3>🏆 Rang optimal détecté: <span class="highlight">{{ results.analysis.best_rank }}</span></h3>
+            <p>{{ results.analysis.recommendation }}</p>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Tableau comparatif détaillé -->
+    <div class="results-table">
+        <h2>📈 Résultats détaillés par rang</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Rang</th>
+                    <th>Recommandations</th>
+                    <th>Score moyen prédit</th>
+                    <th>Diversité contexte</th>
+                    <th>Variance</th>
+                    <th>Temps calcul (ms)</th>
+                    <th>Stabilité</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for result in results.results %}
+                <tr class="{% if result.rank == results.analysis.best_rank %}best-row{% endif %}">
+                    <td><strong>{{ result.rank }}</strong></td>
+                    <td>{{ result.n_recommendations }}</td>
+                    <td>{{ result.avg_predicted_rating }}</td>
+                    <td>{{ result.diversity }}</td>
+                    <td>{{ result.variance }}</td>
+                    <td>{{ result.compute_time_ms }}</td>
+                    <td>
+                        {% if result.variance < 0.5 %}
+                            <span class="badge stable">Stable</span>
+                        {% elif result.variance < 1.0 %}
+                            <span class="badge moderate">Modéré</span>
+                        {% else %}
+                            <span class="badge unstable">Variable</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Graphique d'évolution -->
+    <div class="chart-section">
+        <h2>📉 Évolution des métriques selon le rang</h2>
+        <div class="chart-container">
+            <canvas id="rankChart" width="800" height="400"></canvas>
+        </div>
+    </div>
+    
+    <!-- Explications théoriques -->
+    <div class="theory-box">
+        <h2>🎓 Explications  </h2>
+        
+        <h3>Qu'est-ce que le rang dans la décomposition CP ?</h3>
+        <p>
+            Le rang R détermine le nombre de composantes latentes dans la décomposition.
+            Un tenseur 3D (utilisateur × film × contexte) est décomposé en R facteurs.
+        </p>
+        
+        <div class="formula">
+            <code>X ≈ Σ(r=1..R) u_r ⊗ f_r ⊗ c_r</code>
+        </div>
+        
+        <h3>Impact du rang sur la qualité :</h3>
+        <ul>
+            <li><strong>Rang trop faible (1-2):</strong> Sous-apprentissage, modèle trop simple</li>
+            <li><strong>Rang optimal (3-5):</strong> Bon équilibre biais-variance</li>
+            <li><strong>Rang trop élevé (10+):</strong> Sur-apprentissage, sur-apprentissage du bruit</li>
+        </ul>
+        
+        <h3>Observations sur nos données :</h3>
+        {% if results.analysis.variance_analysis %}
+        <ul>
+            {% for va in results.analysis.variance_analysis %}
+            <li>
+                Passage de rang {{ va.from_rank }} à {{ va.to_rank }} : 
+                réduction de variance de {{ va.variance_reduction }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+    
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+.subtitle { color: #888; margin-bottom: 2rem; }
+
+.summary-box {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+    border-left: 4px solid #e50914;
+}
+
+.best-rank {
+    background: #0f3460;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 15px;
+}
+
+.highlight {
+    color: #e50914;
+    font-size: 1.5em;
+}
+
+.results-table {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 12px;
+    text-align: center;
+    border-bottom: 1px solid #333;
+}
+
+th {
+    background: #252525;
+    color: #e50914;
+}
+
+.best-row {
+    background: rgba(229, 9, 20, 0.1);
+    border-left: 3px solid #e50914;
+}
+
+.badge {
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 0.85em;
+}
+
+.badge.stable { background: #28a745; color: white; }
+.badge.moderate { background: #ffc107; color: black; }
+.badge.unstable { background: #dc3545; color: white; }
+
+.chart-container {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+}
+
+.theory-box {
+    background: #1a1a1a;
+    padding: 25px;
+    border-radius: 12px;
+}
+
+.theory-box h3 {
+    color: #4facfe;
+    margin-top: 1.5rem;
+}
+
+.formula {
+    background: #0f0f0f;
+    padding: 15px;
+    border-radius: 8px;
+    text-align: center;
+    margin: 15px 0;
+    font-size: 1.2em;
+}
+
+.error-box {
+    background: #dc3545;
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const results = {{ results.results|safe }};
+
+const ctx = document.getElementById('rankChart').getContext('2d');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: results.map(r => 'Rang ' + r.rank),
+        datasets: [{
+            label: 'Score moyen prédit',
+            data: results.map(r => r.avg_predicted_rating),
+            borderColor: '#e50914',
+            backgroundColor: 'rgba(229, 9, 20, 0.1)',
+            tension: 0.4
+        }, {
+            label: 'Variance',
+            data: results.map(r => r.variance),
+            borderColor: '#4facfe',
+            backgroundColor: 'rgba(79, 172, 254, 0.1)',
+            tension: 0.4,
+            yAxisID: 'y1'
+        }]
+    },
+    options: {
+        responsive: true,
+        interaction: {
+            mode: 'index',
+            intersect: false,
+        },
+        scales: {
+            y: {
+                type: 'linear',
+                display: true,
+                position: 'left',
+                title: { display: true, text: 'Score moyen' }
+            },
+            y1: {
+                type: 'linear',
+                display: true,
+                position: 'right',
+                title: { display: true, text: 'Variance' },
+                grid: { drawOnChartArea: false }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
