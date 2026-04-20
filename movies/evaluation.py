@@ -6,6 +6,8 @@ from collections import defaultdict
 from .models import Rating, RecommendationLog, EvaluationMetric
 from django.db.models import Count, Avg
 from .models import Rating, Movie
+#from .recommender import TensorRecommender
+import time
 
 class RecommenderEvaluator:
     def __init__(self):
@@ -329,3 +331,347 @@ def analyze_sparsity():
         'user_activity_distribution': ratings_per_user[:50],  # Top 50 pour le graphique
         'movie_popularity_distribution': ratings_per_movie[:50],  # Top 50 pour le graphique
     }
+
+
+# Analyse de l'impact du rang tensoriel
+
+def analyze_tensor_rank_impact(user, ranks=[1, 2, 3, 5, 8, 10], n_recommendations=10):
+    """
+    Analyse l'impact du rang tensoriel sur les performances (CP decomposition)
+    Objectif PFE : Étudier l'impact du rang tensoriel
+    """
+    from .models import Rating
+    
+    results = []
+    
+    # Vérifier que l'utilisateur a assez d'historique
+    user_ratings = Rating.objects.filter(user=user).count()
+    if user_ratings < 3:
+        return {'error': f'Utilisateur a seulement {user_ratings} ratings (minimum 3 requis)'}
+    
+    for rank in ranks:
+        print(f"Testing rank={rank}...")
+        
+        # Créer recommender avec ce rang spécifique
+        start_time = time.time()
+        
+        try:
+            # Modifier temporairement le rang dans TensorRecommender
+            rec = TensorRecommender(rank=rank)
+            recommendations = rec.get_recommendations(user, n_recommendations)
+            
+            compute_time = time.time() - start_time
+            
+            # Calculer métriques de qualité
+            if recommendations:
+                avg_predicted_rating = sum(r['predicted_rating'] for r in recommendations) / len(recommendations)
+                diversity = len(set(r['context'] for r in recommendations if 'context' in r))
+                
+                # Variance des scores (indicateur de confiance)
+                scores = [r['predicted_rating'] for r in recommendations]
+                variance = np.var(scores) if len(scores) > 1 else 0
+                
+                result = {
+                    'rank': rank,
+                    'n_recommendations': len(recommendations),
+                    'avg_predicted_rating': round(avg_predicted_rating, 3),
+                    'diversity': diversity,  # Nombre de contextes différents
+                    'variance': round(variance, 4),  # Variance des prédictions
+                    'compute_time_ms': round(compute_time * 1000, 2),
+                    'recommendations': recommendations[:5]  # Pour inspection
+                }
+            else:
+                result = {
+                    'rank': rank,
+                    'n_recommendations': 0,
+                    'avg_predicted_rating': 0,
+                    'diversity': 0,
+                    'variance': 0,
+                    'compute_time_ms': round(compute_time * 1000, 2),
+                    'recommendations': []
+                }
+            
+            results.append(result)
+            
+        except Exception as e:
+            results.append({
+                'rank': rank,
+                'error': str(e),
+                'compute_time_ms': 0
+            })
+    
+    # Analyse comparative
+    if len(results) > 1 and not any('error' in r for r in results):
+        best_rank = max(results, key=lambda x: x['avg_predicted_rating'] if 'avg_predicted_rating' in x else 0)
+        
+        # Détection du "sweet spot" (diminution des rendements)
+        variance_improvement = []
+        for i in range(1, len(results)):
+            if 'variance' in results[i] and 'variance' in results[i-1]:
+                improvement = results[i-1]['variance'] - results[i]['variance']
+                variance_improvement.append({
+                    'from_rank': results[i-1]['rank'],
+                    'to_rank': results[i]['rank'],
+                    'variance_reduction': round(improvement, 4)
+                })
+        
+        analysis = {
+            'best_rank': best_rank['rank'],
+            'best_avg_rating': best_rank.get('avg_predicted_rating', 0),
+            'variance_analysis': variance_improvement,
+            'recommendation': f"Rang optimal: {best_rank['rank']} "
+                            f"(score moyen: {best_rank.get('avg_predicted_rating', 0)})"
+        }
+    else:
+        analysis = {'error': 'Impossible de déterminer le meilleur rang'}
+    
+    return {
+        'results': results,
+        'analysis': analysis,
+        'user_ratings_count': user_ratings
+    }
+
+# Comparaison systématique entre approche matricielle (SVD) et tensorielle (CP)
+def evaluate_matrix_vs_tensor(user, n_recommendations=10, k_values=[5, 10]):
+    """
+    Comparaison systématique: Approche Matricielle (SVD) vs Tensorielle (CP)
+    Objectif  : Comparer les performances (Recall@K, NDCG@K)
+    """
+    from .recommender import CollaborativeFilteringRecommender, TensorRecommender
+    from .models import Rating
+    # Initialiser résultats
+    matrix_time = 0
+    matrix_accuracy = 0
+    tensor_time = 0
+    tensor_accuracy = 0
+    # Vérifier historique utilisateur
+    user_ratings = Rating.objects.filter(user=user).count()
+    if user_ratings < 3:
+        return {'error': f'Historique insuffisant: {user_ratings} ratings (min 3)'}
+    
+    results = {
+        'matrix': {
+        'speed': matrix_time,
+        'accuracy': matrix_accuracy,    },
+        'tensor': {
+        'speed': tensor_time,
+        'accuracy': tensor_accuracy,
+    }
+}
+    
+    # === APPROCHE MATRICIELLE (SVD) ===
+    print("Évaluation approche matricielle (SVD)...")
+    start_time = time.time()
+    
+    try:
+        matrix_rec = CollaborativeFilteringRecommender()
+        matrix_recs = matrix_rec.get_recommendations(user, n_recommendations * 2)
+        matrix_time = time.time() - start_time
+        
+        # Calculer métriques matricielles
+        matrix_metrics = calculate_detailed_metrics(matrix_recs, user, k_values)
+        
+        results['matrix'] = {
+            'method': 'SVD (Singular Value Decomposition)',
+            'n_recommendations': len(matrix_recs),
+            'compute_time_ms': round(matrix_time * 1000, 2),
+            'avg_predicted_rating': round(
+                sum(r['predicted_rating'] for r in matrix_recs) / len(matrix_recs), 3
+            ) if matrix_recs else 0,
+            'metrics_at_k': matrix_metrics,
+            'recommendations_sample': [
+                {
+                    'title': r['movie'].title,
+                    'predicted_rating': r['predicted_rating'],
+                    'method': r.get('method', 'collaborative')
+                } for r in matrix_recs[:5]
+            ]
+        }
+        
+    except Exception as e:
+        results['matrix'] = {'error': str(e), 'method': 'SVD'}
+    
+    # === APPROCHE TENSORIELLE (CP) ===
+    print("Évaluation approche tensorielle (CP)...")
+    start_time = time.time()
+    
+    try:
+        tensor_rec = TensorRecommender(rank=3)  # Rang par défaut
+        tensor_recs = tensor_rec.get_recommendations(user, n_recommendations * 2)
+        tensor_time = time.time() - start_time
+        
+        # Calculer métriques tensorielles
+        tensor_metrics = calculate_detailed_metrics(tensor_recs, user, k_values)
+        
+        results['tensor'] = {
+            'method': 'CP (Candecomp/Parafac)',
+            'n_recommendations': len(tensor_recs),
+            'compute_time_ms': round(tensor_time * 1000, 2),
+            'avg_predicted_rating': round(
+                sum(r['predicted_rating'] for r in tensor_recs) / len(tensor_recs), 3
+            ) if tensor_recs else 0,
+            'context_diversity': len(set(
+                r.get('context', 'unknown') for r in tensor_recs
+            )),
+            'metrics_at_k': tensor_metrics,
+            'recommendations_sample': [
+                {
+                    'title': r['movie'].title,
+                    'predicted_rating': r['predicted_rating'],
+                    'context': r.get('context', 'N/A'),
+                    'method': r.get('method', 'tensor')
+                } for r in tensor_recs[:5]
+            ]
+        }
+        
+    except Exception as e:
+        results['tensor'] = {'error': str(e), 'method': 'CP'}
+    
+    # === ANALYSE COMPARATIVE ===
+    if 'error' not in results['matrix'] and 'error' not in results['tensor']:
+        
+        # Comparaison temps de calcul
+        time_diff = results['tensor']['compute_time_ms'] - results['matrix']['compute_time_ms']
+        time_winner = 'Matrice' if results['matrix']['compute_time_ms'] < results['tensor']['compute_time_ms'] else 'Tenseur'
+        
+        # Comparaison qualité (avg rating)
+        quality_diff = results['tensor']['avg_predicted_rating'] - results['matrix']['avg_predicted_rating']
+        quality_winner = 'Tenseur' if results['tensor']['avg_predicted_rating'] > results['matrix']['avg_predicted_rating'] else 'Matrice'
+        
+        # Comparaison métriques @K
+        k_comparison = {}
+        for k in k_values:
+            m_recall = results['matrix']['metrics_at_k'].get(f'recall@{k}', 0)
+            t_recall = results['tensor']['metrics_at_k'].get(f'recall@{k}', 0)
+            
+            m_ndcg = results['matrix']['metrics_at_k'].get(f'ndcg@{k}', 0)
+            t_ndcg = results['tensor']['metrics_at_k'].get(f'ndcg@{k}', 0)
+            
+            k_comparison[f'@{k}'] = {
+                'recall': {
+                    'matrix': round(m_recall, 4),
+                    'tensor': round(t_recall, 4),
+                    'winner': 'Tenseur' if t_recall > m_recall else 'Matrice' if m_recall > t_recall else 'Égalité',
+                    'improvement_pct': round(((t_recall - m_recall) / m_recall * 100) if m_recall > 0 else 0, 2)
+                },
+                'ndcg': {
+                    'matrix': round(m_ndcg, 4),
+                    'tensor': round(t_ndcg, 4),
+                    'winner': 'Tenseur' if t_ndcg > m_ndcg else 'Matrice' if m_ndcg > t_ndcg else 'Égalité',
+                    'improvement_pct': round(((t_ndcg - m_ndcg) / m_ndcg * 100) if m_ndcg > 0 else 0, 2)
+                }
+            }
+        
+        results['comparison'] = {
+    'speed': {
+        'winner': time_winner,
+        'difference_ms': round(abs(time_diff), 2),
+        'ratio': round(
+            max(results['matrix']['compute_time_ms'], results['tensor']['compute_time_ms']) /
+            min(results['matrix']['compute_time_ms'], results['tensor']['compute_time_ms']), 2
+        )
+    },
+    'quality': {
+        'winner': quality_winner,
+        'difference': round(abs(quality_diff), 3),
+        'improvement_pct': round(
+            (abs(quality_diff) / min(
+                results['matrix']['avg_predicted_rating'],
+                results['tensor']['avg_predicted_rating']
+            ) * 100)
+            if min(
+                results['matrix']['avg_predicted_rating'],
+                results['tensor']['avg_predicted_rating']
+            ) > 0 else 0, 2
+        )
+    },
+    'metrics_at_k': k_comparison,
+    'overall_winner': None,
+}
+    results['comparison']['interpretation'] = generate_interpretation(results)
+    return results
+
+
+def calculate_detailed_metrics(recommendations, user, k_values):
+    """Calcule les métriques détaillées pour différentes valeurs de K"""
+    from .models import Rating
+    
+    metrics = {}
+    
+    # Récupérer les vrais ratings de l'utilisateur pour évaluation
+    true_ratings = {
+        r.movie.id: r.rating 
+        for r in Rating.objects.filter(user=user)
+    }
+    
+    if not true_ratings or not recommendations:
+        return {f'recall@{k}': 0 for k in k_values}
+    
+    # Trier par score prédit
+    sorted_recs = sorted(recommendations, key=lambda x: x['predicted_rating'], reverse=True)
+    
+    for k in k_values:
+        top_k = sorted_recs[:k]
+        
+        # Films pertinents (rating réel >= 4)
+        relevant_items = set(m for m, r in true_ratings.items() if r >= 4)
+        
+        # Films recommandés dans top-k
+        recommended_items = set(r['movie'].id for r in top_k)
+        
+        # Recall@K
+        if relevant_items:
+            recall = len(relevant_items & recommended_items) / len(relevant_items)
+        else:
+            recall = 0
+        
+        # NDCG@K simplifié
+        dcg = 0
+        for i, rec in enumerate(top_k):
+            rel = 1 if rec['movie'].id in relevant_items else 0
+            dcg += rel / np.log2(i + 2)  # i+2 car log2(1)=0
+        
+        # IDCG (meilleur cas)
+        ideal_rels = [1] * min(len(relevant_items), k)
+        idcg = sum(rel / np.log2(i + 2) for i, rel in enumerate(ideal_rels))
+        
+        ndcg = dcg / idcg if idcg > 0 else 0
+        
+        metrics[f'recall@{k}'] = round(recall, 4)
+        metrics[f'ndcg@{k}'] = round(ndcg, 4)
+    
+    return metrics
+
+
+def generate_interpretation(results):
+    """Génère une interprétation textuelle de la comparaison"""
+    interpretations = []
+    
+    # Vitesse
+    speed = results['comparison']['speed']
+    if speed['winner'] == 'Matrice':
+        interpretations.append(
+            f"L'approche matricielle est {speed['ratio']}× plus rapide "
+            f"({speed['difference_ms']}ms de différence)."
+        )
+    else:
+        interpretations.append(
+            f"L'approche tensorielle est {speed['ratio']}× plus rapide "
+            f"({speed['difference_ms']}ms de différence)."
+        )
+    
+    # Qualité
+    quality = results['comparison']['quality']
+    interpretations.append(
+        f"L'approche {quality['winner']} offre une meilleure qualité "
+        f"({quality['improvement_pct']}% d'amélioration)."
+    )
+    
+    # Contexte
+    if 'context_diversity' in results['tensor']:
+        interpretations.append(
+            f"Le tenseur capture {results['tensor']['context_diversity']} "
+            f"contextes temporels différents."
+        )
+    
+    return " ".join(interpretations)
