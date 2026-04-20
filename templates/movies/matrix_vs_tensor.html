@@ -6,7 +6,7 @@
 
 {% block content %}
 <div class="container">
-    <h1>⚔️ Comparaison: Approche Matricielle vs Tensorielle</h1>
+    <h1>🆚 Comparaison: Approche Matricielle vs Tensorielle</h1>
     <p class="subtitle">SVD (Singular Value Decomposition) vs CP (Candecomp/Parafac)</p>
     
     {% if results.error %}
@@ -38,7 +38,7 @@
         <div class="vs-divider">VS</div>
         
         <div class="method-card tensor">
-            <h2>🔷 Tensorielle (CP)</h2>
+            <h2>🔷📝 Tensorielle (CP)</h2>
             <div class="metric">{{ results.tensor.compute_time_ms }}ms</div>
             <div class="label">Temps de calcul</div>
             
@@ -140,7 +140,7 @@
     
     <!-- Implications théoriques -->
     <div class="theory-section">
-        <h2>🎓 Implications pour le PFE</h2>
+        <h2>🎯 Implications </h2>
         
         <div class="implication-grid">
             <div class="implication-card">
@@ -164,7 +164,7 @@
             </div>
             
             <div class="implication-card">
-                <h4>Conclusion pour votre projet</h4>
+                <h4>Conclusion </h4>
                 <p>
                     Avec une sparsité de <strong>{{ results.sparsity|default:"N/A" }}%</strong>
                     et {{ results.user_ratings_count }} ratings utilisateur,
