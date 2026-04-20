@@ -1,0 +1,14 @@
+<h2>Analyse de l'impact du Rank Tensoriel</h2>
+
+<table border="1">
+    <tr>
+        <th>Rank</th>
+        <th>Erreur simulée</th>
+    </tr>
+    {% for r, e in ranks|zip:errors %}
+    <tr>
+        <td>{{ r }}</td>
+        <td>{{ e }}</td>
+    </tr>
+    {% endfor %}
+</table>
