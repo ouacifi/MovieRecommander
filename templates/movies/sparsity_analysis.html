@@ -1,7 +1,7 @@
 <!-- templates/movies/sparsity_analysis.html -->
 {% extends 'base.html' %}
 {% load humanize %}
-{% block title %}Analyse de Sparsité  - MovieRec{% endblock %}
+{% block title %}Analyse de Sparsité - MovieRec{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -60,16 +60,85 @@
         </div>
     </div>
     
-    <!-- Distribution -->
+    <!-- Distribution UTILISATEURS avec axes -->
     <div class="charts-section">
         <h2>📈 Distributions</h2>
+        
         <div class="chart-container">
             <h3>Activité des utilisateurs (Top 50)</h3>
-            <div class="bar-chart" id="userChart"></div>
+            <div class="chart-wrapper">
+                <!-- Axe Y -->
+                <div class="y-axis">
+                    <span class="y-label">Nb ratings</span>
+                    <div class="y-ticks">
+                        <span>Max</span>
+                        <span>75%</span>
+                        <span>50%</span>
+                        <span>25%</span>
+                        <span>0</span>
+                    </div>
+                </div>
+                
+                <!-- Zone du graphique -->
+                <div class="chart-area">
+                    <div class="bar-chart" id="userChart"></div>
+                    <!-- Axe X -->
+                    <div class="x-axis">
+                        <span class="x-label">Utilisateurs (triés par nombre de ratings décroissant)</span>
+                        <div class="x-ticks">
+                            <span>1</span>
+                            <span>10</span>
+                            <span>20</span>
+                            <span>30</span>
+                            <span>40</span>
+                            <span>50</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="chart-legend">
+                <strong>X :</strong> Index des utilisateurs (du plus actif au moins actif) &nbsp;|&nbsp;
+                <strong>Y :</strong> Nombre de ratings donnés par chaque utilisateur
+            </p>
         </div>
+        
+        <!-- Distribution FILMS avec axes -->
         <div class="chart-container">
             <h3>Popularité des films (Top 50)</h3>
-            <div class="bar-chart" id="movieChart"></div>
+            <div class="chart-wrapper">
+                <!-- Axe Y -->
+                <div class="y-axis">
+                    <span class="y-label">Nb ratings</span>
+                    <div class="y-ticks">
+                        <span>Max</span>
+                        <span>75%</span>
+                        <span>50%</span>
+                        <span>25%</span>
+                        <span>0</span>
+                    </div>
+                </div>
+                
+                <!-- Zone du graphique -->
+                <div class="chart-area">
+                    <div class="bar-chart" id="movieChart"></div>
+                    <!-- Axe X -->
+                    <div class="x-axis">
+                        <span class="x-label">Films (triés par nombre de ratings décroissant)</span>
+                        <div class="x-ticks">
+                            <span>1</span>
+                            <span>10</span>
+                            <span>20</span>
+                            <span>30</span>
+                            <span>40</span>
+                            <span>50</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="chart-legend">
+                <strong>X :</strong> Index des films (du plus populaire au moins populaire) &nbsp;|&nbsp;
+                <strong>Y :</strong> Nombre de ratings reçus par chaque film
+            </p>
         </div>
     </div>
     
@@ -149,15 +218,71 @@
 
 .impact-item h3 { color: #e50914; margin-bottom: 10px; }
 
+/* ========== GRAPHIQUES AVEC AXES ========== */
+
+.chart-container {
+    margin-bottom: 2rem;
+}
+
+.chart-container h3 {
+    margin-bottom: 15px;
+    color: #fff;
+}
+
+/* Structure du graphique avec axes */
+.chart-wrapper {
+    display: flex;
+    height: 350px;
+    gap: 10px;
+}
+
+/* Axe Y (vertical) */
+.y-axis {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 60px;
+    flex-shrink: 0;
+}
+
+.y-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    font-size: 0.85rem;
+    color: #888;
+    margin-bottom: 10px;
+    white-space: nowrap;
+}
+
+.y-ticks {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 300px;
+    align-items: flex-end;
+    font-size: 0.75rem;
+    color: #666;
+    padding-right: 5px;
+}
+
+/* Zone du graphique (barres + axe X) */
+.chart-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
 .bar-chart {
     height: 300px;
     background: #252525;
-    border-radius: 8px;
-    margin-top: 1rem;
+    border-radius: 8px 8px 0 0;
     display: flex;
     align-items: flex-end;
     padding: 10px;
     gap: 2px;
+    border-left: 2px solid #555;
+    border-bottom: 2px solid #555;
 }
 
 .bar {
@@ -165,6 +290,67 @@
     background: linear-gradient(to top, #e50914, #ff6b6b);
     min-width: 2px;
     border-radius: 2px 2px 0 0;
+    transition: opacity 0.3s;
+    position: relative;
+}
+
+.bar:hover {
+    opacity: 0.8;
+}
+
+/* Tooltip sur les barres */
+.bar::after {
+    content: attr(data-value);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    margin-bottom: 5px;
+}
+
+.bar:hover::after {
+    opacity: 1;
+}
+
+/* Axe X (horizontal) */
+.x-axis {
+    margin-top: 5px;
+}
+
+.x-label {
+    display: block;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #888;
+    margin-bottom: 5px;
+}
+
+.x-ticks {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 0.75rem;
+    color: #666;
+}
+
+/* Légende du graphique */
+.chart-legend {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #888;
+    margin-top: 10px;
+    padding: 10px;
+    background: #252525;
+    border-radius: 0 0 8px 8px;
 }
 
 .tensor-advantage ul {
@@ -195,11 +381,13 @@ const movieData = JSON.parse(document.getElementById('movie-data').textContent);
 function createBars(data, containerId) {
     const container = document.getElementById(containerId);
     const max = Math.max(...data);
-    data.forEach(value => {
+    
+    data.forEach((value, index) => {
         const bar = document.createElement('div');
         bar.className = 'bar';
         bar.style.height = (value / max * 100) + '%';
-        bar.title = value + ' ratings';
+        bar.setAttribute('data-value', value + ' ratings');
+        bar.title = 'Position ' + (index + 1) + ': ' + value + ' ratings';
         container.appendChild(bar);
     });
 }
