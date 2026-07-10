@@ -216,12 +216,28 @@ def recommendations(request):
         else:
             message = "Films populaires recommandés pour découvrir vos goûts."
         
+        # Générer aussi les recommandations pour les sections séparées
+        content_rec = ContentBasedRecommender()
+        collab_rec = CollaborativeFilteringRecommender()
+        pop_rec = PopularityRecommender()
+
+        content_recs = content_rec.get_recommendations(request.user, 10)
+        collab_recs = collab_rec.get_recommendations(request.user, 10)
+        pop_recs = pop_rec.get_recommendations(request.user, 10)
+
         context = {
             'is_new_user': True,
-            'recommendations': all_recommendations,
+            # Le template utilise hybrid_recommendations (pas recommendations)
+            'hybrid_recommendations': all_recommendations,
+            'content_recommendations': content_recs,
+            'collaborative_recommendations': collab_recs,
+            'popularity_recommendations': pop_recs,
+            'tensor_recommendations': [],
             'user_rating_count': user_rating_count,
-            'message': message
+            'message': message,
         }
+
+
         
     else:
         # Utilisateur existant -> recommandations personnalisées normales
@@ -233,7 +249,9 @@ def recommendations(request):
         content_recs = content_rec.get_recommendations(request.user, 10)
         collab_recs = collab_rec.get_recommendations(request.user, 10)
         pop_recs = pop_rec.get_recommendations(request.user, 10)
-        hybrid_recs = hybrid_rec.get_recommendations(request.user, 10)
+        hybrid_recs = hybrid_rec.get_recommendations(request.user, 20)
+        
+
         
         # Logger toutes les recommandations
         for rec in content_recs:
@@ -515,7 +533,8 @@ def tensor_rank_analysis(request):
     
     return render(request, 'movies/tensor_rank_analysis.html', {
         'results': results,
-        'ranks_tested': rank_list
+        'ranks_tested': rank_list,
+        'debug': results.get('results')
     })
 
 def matrix_vs_tensor_comparison(request):
@@ -538,21 +557,9 @@ def matrix_vs_tensor_comparison(request):
 
 
 #dashboard global avec toutes les analyses
-
-def tensor_rank_impact(request):
-    # Exemple simple d'analyse d'impact du rank
-    ranks = list(range(1, 11))
-    errors = [1 / r for r in ranks]  # simulation d'erreur
-
-    context = {
-        'ranks': ranks,
-        'errors': errors,
-    }
-    return render(request, 'tensor_rank_impact.html', context)
+# NOTE: cette fonction factice a été supprimée pour éviter tout conflit avec l'analyse Tensor.
 
 
-
-#dashboard global avec toutes les analyses
 def dashboard(request):
     total_movies = Movie.objects.count()
 

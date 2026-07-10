@@ -74,15 +74,51 @@ class ContentBasedRecommender:
         return recommendations
     
     def _get_popular_recommendations(self, n):
-        popular = Movie.objects.filter(
-            rating__isnull=False
-        ).annotate(
-            avg_rating=Avg('rating__rating'),
-            count=Count('rating')
-        ).filter(count__gte=50).order_by('-avg_rating')[:n]
-        
-        return [{'movie': m, 'predicted_rating': m.avg_rating, 'score': m.avg_rating/5, 'method': 'popularity'} 
-                for m in popular]
+        # Fallback progressif (cold-start) pour éviter les listes vides.
+        popular = (
+            Movie.objects.filter(rating__isnull=False)
+            .annotate(avg_rating=Avg('rating__rating'), count=Count('rating'))
+            .filter(count__gte=50)
+            .order_by('-avg_rating')[:n]
+        )
+
+        if not popular:
+            popular = (
+                Movie.objects.filter(rating__isnull=False)
+                .annotate(avg_rating=Avg('rating__rating'), count=Count('rating'))
+                .filter(count__gte=20)
+                .order_by('-avg_rating')[:n]
+            )
+
+        if not popular:
+            popular = (
+                Movie.objects.filter(rating__isnull=False)
+                .annotate(avg_rating=Avg('rating__rating'), count=Count('rating'))
+                .filter(count__gte=5)
+                .order_by('-avg_rating')[:n]
+            )
+
+        if not popular:
+            popular = (
+                Movie.objects.filter(rating__isnull=False)
+                .annotate(avg_rating=Avg('rating__rating'))
+                .order_by('-avg_rating')[:n]
+            )
+
+        if not popular:
+            popular = Movie.objects.all()[:n]
+
+        result = []
+        for m in popular:
+            predicted = getattr(m, 'avg_rating', None) or 3.0
+            result.append({
+                'movie': m,
+                'predicted_rating': predicted,
+                'score': predicted/5,
+                'method': 'popularity'
+            })
+        return result
+
 
 
 class CollaborativeFilteringRecommender:
@@ -154,17 +190,33 @@ class CollaborativeFilteringRecommender:
         return recommendations
     
     def _get_fallback_recommendations(self, user, n):
-        # Retourner les films populaires si pas assez de données
+        # Retourner les films populaires si pas assez de données (fallback progressif)
         from django.db.models import Avg, Count
-        popular = Movie.objects.filter(
-            rating__isnull=False
-        ).annotate(
+
+        qs = Movie.objects.filter(rating__isnull=False).annotate(
             avg_rating=Avg('rating__rating'),
             count=Count('rating')
-        ).filter(count__gte=20).order_by('-avg_rating')[:n]
-        
-        return [{'movie': m, 'predicted_rating': m.avg_rating, 'score': m.avg_rating/5, 'method': 'popularity_fallback'} 
-                for m in popular]
+        )
+
+        popular = qs.filter(count__gte=20).order_by('-avg_rating')[:n]
+        if not popular:
+            popular = qs.filter(count__gte=5).order_by('-avg_rating')[:n]
+        if not popular:
+            popular = qs.order_by('-avg_rating')[:n]
+        if not popular:
+            popular = Movie.objects.all()[:n]
+
+        result = []
+        for m in popular:
+            predicted = getattr(m, 'avg_rating', None) or 3.0
+            result.append({
+                'movie': m,
+                'predicted_rating': predicted,
+                'score': predicted/5,
+                'method': 'popularity_fallback'
+            })
+        return result
+
 
 '''
 class PopularityRecommender:
@@ -202,7 +254,7 @@ class PopularityRecommender:
         ).annotate(
             avg_rating=Avg('rating__rating'),
             rating_count=Count('rating')
-        ).filter(rating_count__gte=20).order_by('-avg_rating')[:n_recommendations]
+        ).filter(rating_count__gte=50).order_by('-avg_rating')[:n_recommendations]
         
         # Fallback 1 : seuil plus bas
         if not popular:
@@ -211,9 +263,18 @@ class PopularityRecommender:
             ).annotate(
                 avg_rating=Avg('rating__rating'),
                 rating_count=Count('rating')
+            ).filter(rating_count__gte=20).order_by('-avg_rating')[:n_recommendations]
+        
+        # Fallback 2
+        if not popular:
+            popular = Movie.objects.filter(
+                rating__isnull=False
+            ).annotate(
+                avg_rating=Avg('rating__rating'),
+                rating_count=Count('rating')
             ).filter(rating_count__gte=5).order_by('-avg_rating')[:n_recommendations]
         
-        # Fallback 2 : n'importe quel film noté
+        # Fallback 3 : n'importe quel film noté
         if not popular:
             popular = Movie.objects.filter(
                 rating__isnull=False
@@ -221,11 +282,12 @@ class PopularityRecommender:
                 avg_rating=Avg('rating__rating')
             ).order_by('-avg_rating')[:n_recommendations]
         
-        # Fallback 3 : tous les films (même sans notes) avec score par défaut
+        # Fallback 4 : tous les films (même sans notes) avec score par défaut
         if not popular:
             popular = Movie.objects.annotate(
                 avg_rating=Coalesce(Avg('rating__rating'), Value(3.0))
             ).order_by('-avg_rating')[:n_recommendations]
+
         
         recommendations = []
         for movie in popular:
@@ -237,71 +299,10 @@ class PopularityRecommender:
             })
         
         return recommendations
-class HybridRecommender:
-    def __init__(self):
-        self.content_recommender = ContentBasedRecommender()
-        self.collaborative_recommender = CollaborativeFilteringRecommender()
-        self.popularity_recommender = PopularityRecommender()
-    
-    def get_recommendations(self, user, n_recommendations=10, weights=None):
-        if weights is None:
-            weights = {
-                'content': 0.4,
-                'collaborative': 0.4,
-                'popularity': 0.2
-            }
-        
-        # Obtenir les recommandations de chaque système
-        content_recs = self.content_recommender.get_recommendations(user, n_recommendations * 2)
-        collab_recs = self.collaborative_recommender.get_recommendations(user, n_recommendations * 2)
-        pop_recs = self.popularity_recommender.get_recommendations(user, n_recommendations * 2)
-        
-        # Fusionner les scores
-        movie_scores = defaultdict(lambda: {'score': 0, 'count': 0, 'methods': []})
-        
-        for rec in content_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['content']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('content')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        for rec in collab_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['collaborative']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('collaborative')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        for rec in pop_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['popularity']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('popularity')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        # Normaliser par le nombre de méthodes qui ont recommandé ce film
-        for movie_id in movie_scores:
-            movie_scores[movie_id]['final_score'] = movie_scores[movie_id]['score'] / movie_scores[movie_id]['count']
-        
-        # Trier et retourner les meilleurs
-        sorted_movies = sorted(movie_scores.items(), key=lambda x: x[1]['final_score'], reverse=True)
-        
-        recommendations = []
-        for movie_id, data in sorted_movies[:n_recommendations]:
-            recommendations.append({
-                'movie': data['movie'],
-                'predicted_rating': data['predicted_rating'],
-                'score': data['final_score'],
-                'method': 'hybrid (' + '+'.join(set(data['methods'])) + ')'
-            })
-        
-        return recommendations
-    
-    # ============================================
+# NOTE: la classe HybridRecommender est définie plus bas (une seule fois).
+# Ce premier bloc a été supprimé pour éviter qu'une redéfinition écrase l'autre.
+
+# ============================================
 # COLD START - POUR NOUVEAUX UTILISATEURS
 # ============================================
 
@@ -406,63 +407,96 @@ class HybridRecommender:
         self.content_recommender = ContentBasedRecommender()
         self.collaborative_recommender = CollaborativeFilteringRecommender()
         self.popularity_recommender = PopularityRecommender()
-    
+
     def get_recommendations(self, user, n_recommendations=10, weights=None):
         if weights is None:
             weights = {
-                'content': 0.4,
-                'collaborative': 0.4,
-                'popularity': 0.2
+                'content': 0.35,
+                'collaborative': 0.45,
+                'popularity': 0.20
             }
-        
-        # Obtenir les recommandations de chaque système
-        content_recs = self.content_recommender.get_recommendations(user, n_recommendations * 2)
-        collab_recs = self.collaborative_recommender.get_recommendations(user, n_recommendations * 2)
-        pop_recs = self.popularity_recommender.get_recommendations(user, n_recommendations * 2)
-        
-        # Fusionner les scores
-        movie_scores = defaultdict(lambda: {'score': 0, 'count': 0, 'methods': []})
-        
-        for rec in content_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['content']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('content')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        for rec in collab_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['collaborative']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('collaborative')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        for rec in pop_recs:
-            movie_id = rec['movie'].id
-            movie_scores[movie_id]['score'] += rec['score'] * weights['popularity']
-            movie_scores[movie_id]['count'] += 1
-            movie_scores[movie_id]['methods'].append('popularity')
-            movie_scores[movie_id]['movie'] = rec['movie']
-            movie_scores[movie_id]['predicted_rating'] = rec['predicted_rating']
-        
-        # Normaliser par le nombre de méthodes qui ont recommandé ce film
-        for movie_id in movie_scores:
-            movie_scores[movie_id]['final_score'] = movie_scores[movie_id]['score'] / movie_scores[movie_id]['count']
-        
-        # Trier et retourner les meilleurs
-        sorted_movies = sorted(movie_scores.items(), key=lambda x: x[1]['final_score'], reverse=True)
-        
+
+        # Obtenir un pool plus grand pour éviter que le top soit dominé par le contenu
+        pool_size = max(n_recommendations * 5, 50)
+        content_recs = self.content_recommender.get_recommendations(user, pool_size)
+        collab_recs = self.collaborative_recommender.get_recommendations(user, pool_size)
+        pop_recs = self.popularity_recommender.get_recommendations(user, pool_size)
+
+        def _index(recs):
+            # score_fusion = rec['score'] (déjà normalisé en /5 dans chaque recommender)
+            d = {}
+            for r in recs:
+                mid = r['movie'].id
+                # garder le meilleur score (évite duplicats)
+                d[mid] = max(d.get(mid, -1), r.get('score', 0))
+            return d
+
+        content_scores = _index(content_recs)
+        collab_scores = _index(collab_recs)
+        pop_scores = _index(pop_recs)
+
+        all_movie_ids = set(content_scores) | set(collab_scores) | set(pop_scores)
+
+        movie_scores = {}
+        for mid in all_movie_ids:
+            c = content_scores.get(mid, 0.0)
+            k = collab_scores.get(mid, 0.0)
+            p = pop_scores.get(mid, 0.0)
+
+            final = (c * weights['content']) + (k * weights['collaborative']) + (p * weights['popularity'])
+
+            movie = None
+            predicted_rating = 3.0
+            methods = []
+
+            # récupérer l'objet Movie + predicted_rating depuis le recommender qui l'a proposé
+            for rec in content_recs:
+                if rec['movie'].id == mid:
+                    movie = rec['movie']
+                    predicted_rating = rec.get('predicted_rating', predicted_rating)
+                    methods.append('content')
+                    break
+            if movie is None:
+                for rec in collab_recs:
+                    if rec['movie'].id == mid:
+                        movie = rec['movie']
+                        predicted_rating = rec.get('predicted_rating', predicted_rating)
+                        methods.append('collaborative')
+                        break
+            if movie is None:
+                for rec in pop_recs:
+                    if rec['movie'].id == mid:
+                        movie = rec['movie']
+                        predicted_rating = rec.get('predicted_rating', predicted_rating)
+                        methods.append('popularity')
+                        break
+
+            # ajouter méthodes manquantes selon présence dans les dictionnaires
+            if mid in content_scores and 'content' not in methods:
+                methods.append('content')
+            if mid in collab_scores and 'collaborative' not in methods:
+                methods.append('collaborative')
+            if mid in pop_scores and 'popularity' not in methods:
+                methods.append('popularity')
+
+            movie_scores[mid] = {
+                'movie': movie,
+                'predicted_rating': predicted_rating,
+                'score': final,
+                'methods': methods,
+            }
+
+        sorted_movies = sorted(movie_scores.items(), key=lambda x: x[1]['score'], reverse=True)
+
         recommendations = []
-        for movie_id, data in sorted_movies[:n_recommendations]:
+        for mid, data in sorted_movies[:n_recommendations]:
             recommendations.append({
                 'movie': data['movie'],
                 'predicted_rating': data['predicted_rating'],
-                'score': data['final_score'],
-                'method': 'hybrid (' + '+'.join(set(data['methods'])) + ')'
+                'score': data['score'],
+                'method': 'hybrid (' + '+'.join(sorted(set(data['methods']))) + ')'
             })
-        
+
         return recommendations
     
     # ============================================

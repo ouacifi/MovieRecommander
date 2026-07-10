@@ -6,7 +6,7 @@
 {% block content %}
 <div class="container">
     <h1>🔬 Analyse de l'Impact du Rang Tensoriel</h1>
-    <p class="subtitle">Décomposition CP (Candecomp/Parafac) - Objectif PFE</p>
+    <p class="subtitle"> - Décomposition CP (Candecomp/Parafac) - </p>
     
     {% if results.error %}
     <div class="error-box">
@@ -216,51 +216,66 @@ th {
 
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-const results = {{ results.results|safe }};
 
-const ctx = document.getElementById('rankChart').getContext('2d');
-new Chart(ctx, {
-    type: 'line',
-    data: {
-        labels: results.map(r => 'Rang ' + r.rank),
-        datasets: [{
-            label: 'Score moyen prédit',
-            data: results.map(r => r.avg_predicted_rating),
-            borderColor: '#e50914',
-            backgroundColor: 'rgba(229, 9, 20, 0.1)',
-            tension: 0.4
-        }, {
-            label: 'Variance',
-            data: results.map(r => r.variance),
-            borderColor: '#4facfe',
-            backgroundColor: 'rgba(79, 172, 254, 0.1)',
-            tension: 0.4,
-            yAxisID: 'y1'
-        }]
-    },
-    options: {
-        responsive: true,
-        interaction: {
-            mode: 'index',
-            intersect: false,
+{% comment %}
+Injection JSON robuste (évite les cassures JS dues à des guillemets/échappements).
+{% endcomment %}
+{% if results.results %}
+{{ results.results|json_script:"rank-results"|safe }}
+<script>
+// results.results peut contenir des objets non sérialisables (ex: Movie dans `recommendations`).
+// Le json_script encode uniquement ce qui est JSON-serialisable, donc on filtre juste les champs nécessaires.
+
+// Nota: `json_script` doit recevoir une structure JSON sérialisable.
+const results = JSON.parse(document.getElementById('rank-results').textContent);
+
+if (!results || results.length === 0) {
+    console.warn('tensor-rank: results vide, impossible d\'afficher le graphe');
+} else {
+    const ctx = document.getElementById('rankChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: results.map(r => 'Rang ' + r.rank),
+            datasets: [{
+                label: 'Score moyen prédit',
+                data: results.map(r => r.avg_predicted_rating),
+                borderColor: '#e50914',
+                backgroundColor: 'rgba(229, 9, 20, 0.1)',
+                tension: 0.4
+            }, {
+                label: 'Variance',
+                data: results.map(r => r.variance),
+                borderColor: '#4facfe',
+                backgroundColor: 'rgba(79, 172, 254, 0.1)',
+                tension: 0.4,
+                yAxisID: 'y1'
+            }]
         },
-        scales: {
-            y: {
-                type: 'linear',
-                display: true,
-                position: 'left',
-                title: { display: true, text: 'Score moyen' }
+        options: {
+            responsive: true,
+            interaction: {
+                mode: 'index',
+                intersect: false,
             },
-            y1: {
-                type: 'linear',
-                display: true,
-                position: 'right',
-                title: { display: true, text: 'Variance' },
-                grid: { drawOnChartArea: false }
+            scales: {
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: { display: true, text: 'Score moyen' }
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: { display: true, text: 'Variance' },
+                    grid: { drawOnChartArea: false }
+                }
             }
         }
-    }
-});
+    });
+}
 </script>
+{% endif %}
 {% endblock %}

@@ -15,27 +15,17 @@
 <h2 style="color: #e50914; margin-bottom: 1rem;">Vos Métriques Personnelles</h2>
 <div class="stats-grid">
     {% for rec_type, metrics in user_metrics.items %}
-        {% if metrics.rmse != None %}
         <div class="metric-card">
-            <div class="metric-value">{{ metrics.rmse|floatformat:3 }}</div>
-            <div class="metric-label">{{ rec_type|title }} - RMSE</div>
-        </div>
-        {% endif %}
-        {% if metrics.mae != None %}
-        <div class="metric-card">
-            <div class="metric-value">{{ metrics.mae|floatformat:3 }}</div>
-            <div class="metric-label">{{ rec_type|title }} - MAE</div>
-        </div>
-        {% endif %}
-        <div class="metric-card">
-            <div class="metric-value">{{ metrics.precision_at_10|floatformat:2 }}</div>
-            <div class="metric-label">{{ rec_type|title }} - Precision@10</div>
+            <div class="metric-value">{{ metrics.recall_at_10|floatformat:2|default:"-" }}</div>
+            <div class="metric-label">{{ rec_type|title }} - Recall@10</div>
         </div>
         <div class="metric-card">
-            <div class="metric-value">{{ metrics.hit_rate|floatformat:2 }}</div>
-            <div class="metric-label">{{ rec_type|title }} - Taux de clic</div>
+            <div class="metric-value">{{ metrics.ndcg_at_10|floatformat:2|default:"-" }}</div>
+            <div class="metric-label">{{ rec_type|title }} - NDCG@10</div>
         </div>
     {% endfor %}
+
+
 </div>
 
 <h2 style="color: #e50914; margin: 2rem 0 1rem;">Tableau Comparatif Global</h2>
