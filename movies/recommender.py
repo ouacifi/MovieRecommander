@@ -8,7 +8,7 @@ from scipy.sparse.linalg import svds
 from collections import defaultdict
 from django.db.models import Avg, Count  
 from .models import Movie, Rating, RecommendationLog ,EvaluationMetric
-
+from .tensor_recommender import TensorRecommender
 
 
 class ContentBasedRecommender:
@@ -402,18 +402,21 @@ class ColdStartRecommender:
 # AJOUTEZ CETTE MÉTHODE À LA CLASSE HybridRecommender EXISTANTE :
 # (Copiez tout le fichier ci-dessous)
 
+
 class HybridRecommender:
     def __init__(self):
         self.content_recommender = ContentBasedRecommender()
         self.collaborative_recommender = CollaborativeFilteringRecommender()
         self.popularity_recommender = PopularityRecommender()
+        self.tensor_recommender = TensorRecommender() # TENSEUR
 
     def get_recommendations(self, user, n_recommendations=10, weights=None):
         if weights is None:
             weights = {
                 'content': 0.35,
                 'collaborative': 0.45,
-                'popularity': 0.20
+                'popularity': 0.20,
+                'tensor': 0.30 # poids du tenseur
             }
 
         # Obtenir un pool plus grand pour éviter que le top soit dominé par le contenu
@@ -421,6 +424,7 @@ class HybridRecommender:
         content_recs = self.content_recommender.get_recommendations(user, pool_size)
         collab_recs = self.collaborative_recommender.get_recommendations(user, pool_size)
         pop_recs = self.popularity_recommender.get_recommendations(user, pool_size)
+        tensor_recs = self.tensor_recommender.get_recommendations(user, pool_size) 
 
         def _index(recs):
             # score_fusion = rec['score'] (déjà normalisé en /5 dans chaque recommender)
@@ -434,7 +438,7 @@ class HybridRecommender:
         content_scores = _index(content_recs)
         collab_scores = _index(collab_recs)
         pop_scores = _index(pop_recs)
-
+        tensor_scores = _index(tensor_recs)
         all_movie_ids = set(content_scores) | set(collab_scores) | set(pop_scores)
 
         movie_scores = {}
@@ -442,8 +446,11 @@ class HybridRecommender:
             c = content_scores.get(mid, 0.0)
             k = collab_scores.get(mid, 0.0)
             p = pop_scores.get(mid, 0.0)
+            t = tensor_scores.get(mid, 0.0)
 
-            final = (c * weights['content']) + (k * weights['collaborative']) + (p * weights['popularity'])
+
+            final = (c * weights['content']) + (k * weights['collaborative']) + \
+                    (p * weights['popularity']) + (t * weights['tensor'])
 
             movie = None
             predicted_rating = 3.0
@@ -498,7 +505,10 @@ class HybridRecommender:
             })
 
         return recommendations
-    
+
+
+
+
     # ============================================
     # MÉTHODE CLÉ POUR NOUVEAUX UTILISATEURS
     # ============================================
