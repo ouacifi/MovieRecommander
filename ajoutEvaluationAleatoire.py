@@ -15,7 +15,7 @@ all_movie_ids = list(Movie.objects.values_list("id", flat=True))
 MIN_RATINGS = 20
 MAX_RATINGS = 100
 
-for i in range(17, 3000):
+for i in range(1, 1801):
 
     try:
         user = User.objects.get(username=f"testuser_{i}")

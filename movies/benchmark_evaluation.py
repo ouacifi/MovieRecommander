@@ -77,7 +77,7 @@ def run_academic_benchmark(k_values=[5, 10, 20]):
         'Tenseur (CP PARAFAC)': TensorRecommender(),
         'Content-Based': ContentBasedRecommender(),
         'Collaboratif': CollaborativeFilteringRecommender()
-    }
+           }
     
     # Structure pour stocker les résultats par modèle
     all_results = {name: {f'Recall@{k}': [] for k in k_values} for name in models.keys()}

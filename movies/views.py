@@ -24,7 +24,6 @@ from django.contrib.auth.decorators import login_required
 from .evaluation import evaluate_matrix_vs_tensor
 
 
-
 @require_http_methods(["GET"])
 def fetch_movie_image(request, movie_id):
     """Vue API pour récupérer l'image d'un film spécifique"""
@@ -488,7 +487,7 @@ def tensor_recommendations(request):
         # Logger tous
         for recs, rtype in [(content_recs, 'content'), (collab_recs, 'collaborative'), 
                            (pop_recs, 'popularity'), (hybrid_recs, 'hybrid'),
-                           (tensor_recs, 'hybrid')]:
+                           (tensor_recs, 'tensor')]:
             for rec in recs:
                 RecommendationLog.objects.create(
                     user=request.user,
@@ -537,24 +536,10 @@ def tensor_rank_analysis(request):
         'debug': results.get('results')
     })
 
-def matrix_vs_tensor_comparison(request):
-    """Vue pour la comparaison Matrice vs Tenseur"""
-    if not request.user.is_authenticated:
-        return redirect('login')
-    
-    user = request.user
-    
-    # Paramètres optionnels
-    k_values = request.GET.get('k', '5,10')
-    k_list = [int(x) for x in k_values.split(',')]
-    
-    results = compare_matrix_vs_tensor(user, k_values=k_list)
-    
-    return render(request, 'movies/matrix_vs_tensor.html', {
-        'results': results,
-        'k_values': k_list
-    })
-
+@login_required
+def compare_matrix_vs_tensor(request):
+    results = evaluate_matrix_vs_tensor(request.user)
+    return render(request, 'movies/matrix_vs_tensor.html', {'results': results})
 
 #dashboard global avec toutes les analyses
 # NOTE: cette fonction factice a été supprimée pour éviter tout conflit avec l'analyse Tensor.

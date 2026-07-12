@@ -5,7 +5,7 @@ import random
 # Charger tous les films une seule fois
 all_movie_ids = list(Movie.objects.values_list("id", flat=True))
 
-for i in range(17, 3000):
+for i in range(612, 1801):
 
     try:
         user = User.objects.get(username=f"testuser_{i}")

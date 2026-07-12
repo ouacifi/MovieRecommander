@@ -223,7 +223,7 @@ class RecommenderEvaluator:
             if save:
                 self._save_metrics(rec_type, results[rec_type], user)
             results['ndcg_at_10_content'] = self.calculate_ndcg_at_k('content', k=10,user=user)
-            results['ndcg_at_10_collaboratif'] = self.calculate_ndcg_at_k('collaboratif', k=10, user=user)
+            results['ndcg_at_10_collaborative'] = self.calculate_ndcg_at_k('collaborative', k=10, user=user)
             results['ndcg_at_10_hybrid'] = self.calculate_ndcg_at_k('hybrid', k=10, user=user)
             results['ndcg_at_10_tensor'] = self.calculate_ndcg_at_k('tensor', k=10, user=user)
         return results
@@ -428,42 +428,3 @@ def evaluate_matrix_vs_tensor(user, n_recommendations=10, k_values=(5, 10)):
     """Comparaison Matrice (SVD via CF) vs Tensorielle (CP/Parafac)."""
     from .compare_matrix_tensor_impl import evaluate_matrix_vs_tensor_operation
     return evaluate_matrix_vs_tensor_operation(user, n_recommendations=n_recommendations, k_values=tuple(k_values))
-
-    def calculate_ndcg_at_k(self, recommender_type, k=10, user=None):
-        logs = RecommendationLog.objects.filter(
-            recommender_type=recommender_type, was_rated=True,
-        )
-        if user:
-            logs = logs.filter(user=user)
-
-        user_logs = defaultdict(list)
-        for log in logs:
-            user_logs[log.user_id].append(log)
-
-        ndcgs = []
-        for user_id, user_log_list in user_logs.items():
-            # Trier par ordre de recommandation (timestamp)
-            user_log_list.sort(key=lambda x: x.timestamp)
-            top_k = user_log_list[:k]
-            
-            # Pertinence binaire (1 si note >= 4.0, sinon 0)
-            relevances = [1.0 if log.actual_rating >= 4.0 else 0.0 for log in top_k]
-            
-            # Calcul du DCG (Discounted Cumulative Gain)
-            dcg = 0.0
-            for i, rel in enumerate(relevances):
-                dcg += rel / np.log2(i + 2) # i+2 car le rang commence à 1
-                
-            # Calcul du IDCG (Ideal DCG)
-            all_relevant_count = Rating.objects.filter(user_id=user_id, rating__gte=4.0).count()
-            ideal_rels = [1.0] * min(all_relevant_count, k)
-            idcg = 0.0
-            for i, rel in enumerate(ideal_rels):
-                idcg += rel / np.log2(i + 2)
-                
-            if idcg > 0:
-                ndcgs.append(dcg / idcg)
-            else:
-                ndcgs.append(0.0)
-                
-        return float(np.mean(ndcgs)) if ndcgs else 0.0

@@ -57,10 +57,5 @@ urlpatterns = [
     #matrix vs tensor comparison
     path('dashboard/', views.dashboard, name='dashboard'),
 
-    # Ajoutez les nouvelles URL pour les analyses
-    path('sparsity/', views.sparsity_analysis, name='sparsity_analysis'),
-    path('tensor-rank/', views.tensor_rank_analysis, name='tensor_rank_analysis'),
-    path('matrix-vs-tensor/', views.compare_matrix_vs_tensor, name='matrix_vs_tensor_comparison'),
-    path('tensor/', views.tensor_recommendations, name='tensor_recommendations'),
-    path('dashboard/', views.dashboard, name='dashboard'),
+  
         ]

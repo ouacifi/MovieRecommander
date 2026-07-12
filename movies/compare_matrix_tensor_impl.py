@@ -183,7 +183,7 @@ def evaluate_matrix_vs_tensor_operation(user, k_values=(5, 10), n_recommendation
                 'matrix': recall_matrix,
                 'tensor': recall_tensor,
                 'winner': recall_winner,
-                'improvement_pct': round(ndcg_imp if recall_winner == 'Tenseur' else 0.0, 3),
+                'improvement_pct': round(recall_imp if recall_winner == 'Tenseur' else 0.0, 3),
             },
             'ndcg': {
                 'matrix': ndcg_matrix,

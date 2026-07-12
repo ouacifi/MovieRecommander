@@ -182,7 +182,7 @@ class TensorRecommender:
         recommendations = []
         for movie_id, pred_rating in top_predictions:
             try:
-                movie = Movie.objects.get(id=movie_id)
+                movie = Movie.objects.get(movie_id=movie_id)  # ← Utilise movie_id (ID MovieLens)
                 recommendations.append({
                     'movie': movie,
                     'predicted_rating': pred_rating,

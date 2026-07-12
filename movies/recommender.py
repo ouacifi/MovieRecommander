@@ -409,14 +409,19 @@ class HybridRecommender:
         self.collaborative_recommender = CollaborativeFilteringRecommender()
         self.popularity_recommender = PopularityRecommender()
         self.tensor_recommender = TensorRecommender() # TENSEUR
+        # Vérifier si le tenseur est utilisable
+        self.tensor_available = (
+            self.tensor_recommender.tensor is not None 
+            and np.sum(self.tensor_recommender.tensor) > 0
+        )
 
     def get_recommendations(self, user, n_recommendations=10, weights=None):
         if weights is None:
             weights = {
-                'content': 0.35,
-                'collaborative': 0.45,
-                'popularity': 0.20,
-                'tensor': 0.30 # poids du tenseur
+                'content': 0.25,
+                'collaborative': 0.35,
+                'popularity': 0.15,
+                'tensor': 0.25 # poids du tenseur
             }
 
         # Obtenir un pool plus grand pour éviter que le top soit dominé par le contenu
@@ -439,8 +444,7 @@ class HybridRecommender:
         collab_scores = _index(collab_recs)
         pop_scores = _index(pop_recs)
         tensor_scores = _index(tensor_recs)
-        all_movie_ids = set(content_scores) | set(collab_scores) | set(pop_scores)
-
+        all_movie_ids = set(content_scores) | set(collab_scores) | set(pop_scores) | set(tensor_scores)
         movie_scores = {}
         for mid in all_movie_ids:
             c = content_scores.get(mid, 0.0)
@@ -485,6 +489,8 @@ class HybridRecommender:
                 methods.append('collaborative')
             if mid in pop_scores and 'popularity' not in methods:
                 methods.append('popularity')
+            if mid in tensor_scores and 'tensor' not in methods:
+                methods.append('tensor')    
 
             movie_scores[mid] = {
                 'movie': movie,
@@ -529,7 +535,7 @@ class HybridRecommender:
             # Aucune info -> films populaires variés
             return cold_start.get_onboarding_recommendations(user, n_recommendations)
         
-
+'''
 # ============================================
 # RECOMMANDATION TENSORIELLE (OPTIONNELLE )
 # ============================================
@@ -628,3 +634,4 @@ class TensorRecommender:
                 continue
 
         return recommendations
+    '''

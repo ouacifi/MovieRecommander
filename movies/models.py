@@ -110,6 +110,7 @@ class RecommendationLog(models.Model):
         ('collaborative', 'Collaborative Filtering'),
         ('popularity', 'Popularity-Based'),
         ('hybrid', 'Hybrid'),
+        ('tensor', 'Tensor-Based'),  
     ]
     
     user = models.ForeignKey(User, on_delete=models.CASCADE)
