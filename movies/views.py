@@ -323,7 +323,12 @@ def admin_dashboard(request):
 
 @user_passes_test(is_admin)
 def user_management(request):
-    users = User.objects.all().order_by('-date_joined')
+    # Nombre d'évaluations (ratings) par utilisateur
+    users = (
+        User.objects.all()
+        .annotate(rating_count=Count('rating'))
+        .order_by('-date_joined')
+    )
     return render(request, 'movies/admin/user_list.html', {'users': users})
 
 @user_passes_test(is_admin)

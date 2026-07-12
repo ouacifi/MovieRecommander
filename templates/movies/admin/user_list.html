@@ -22,6 +22,7 @@
                 <th>Staff</th>
                 <th>Actif</th>
                 <th>Date d'inscription</th>
+                <th>Nombre d’évaluations</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -35,6 +36,7 @@
                 <td>{% if u.is_staff %}✅{% else %}❌{% endif %}</td>
                 <td>{% if u.is_active %}✅{% else %}❌{% endif %}</td>
                 <td>{{ u.date_joined|date:"d/m/Y" }}</td>
+                <td>{{ u.rating_count|default:0 }}</td>
                 <td>
                     <a href="{% url 'user_edit' u.id %}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.85rem;">Modifier</a>
                     <a href="{% url 'user_delete' u.id %}" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.85rem; background: #b20710;">Supprimer</a>
